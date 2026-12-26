@@ -163,6 +163,7 @@ create policy "Group members can update shared group data"
   on public.groups for update to authenticated
   using (private.is_group_member(id))
   with check (private.is_group_member(id));
+drop policy if exists "Owners can update groups" on public.groups;
 
 drop policy if exists "Users can update their own group membership name" on public.group_members;
 create policy "Users can update their own group membership name"
@@ -170,11 +171,13 @@ create policy "Users can update their own group membership name"
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
 
+drop policy if exists "Users can read own Bible Tracker summary" on public.summaries;
 drop policy if exists "Group members can read fellow member summaries" on public.summaries;
-create policy "Group members can read fellow member summaries"
+create policy "Users can read own and group member summaries"
   on public.summaries for select to authenticated
   using (
-    exists (
+    user_id = (select auth.uid())
+    or exists (
       select 1
       from public.group_members mine
       join public.group_members theirs on theirs.group_id = mine.group_id
