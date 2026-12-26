@@ -839,15 +839,6 @@ function sbMakeDB(sb,uid,name){
       throw new Error('unsupported path '+path);
     },
     collection:function(path){
-      if(path==='groups'){
-        return{where:function(field,op,val){
-          if(field!=='code'||op!=='==')throw new Error('unsupported query');
-          return{limit:function(){return{async get(){
-            const rows=ok(await sb.rpc('find_group_by_code',{p_code:val}))||[];
-            return{docs:rows.map(function(g){const d=dataOf(g,{});return{exists:true,id:g.id,data:function(){return d}}})};
-          }}}};
-        }};
-      }
       if(path==='data/users/'+uid)return userDocsCollection();
       throw new Error('unsupported collection '+path);
     }
