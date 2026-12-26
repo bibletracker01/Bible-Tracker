@@ -2622,7 +2622,9 @@ async function loadGroupPlans(){
   await Promise.all(ids.map(async gid=>{try{const s=await DB.doc('groups/'+gid).get();if(s.exists){const d=s.data();out[gid]={name:d.name,plan:d.plan||null,owner:d.owner,prayers:d.prayers||[]}}}catch(e){const o=ui.gplans?.[gid];if(o)out[gid]=o}}));
   ui.gplans=out;render();
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&ready&&!ui.pf&&!sheet.isOpen?.())loadGroupPlans()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&ready&&!ui.pf&&!sheet.isOpen?.()){loadGroupPlans();if(ui.view==='groups'&&!ui.gBusy)loadGroups()}});
+/* refresh member summaries while the group view is open; pause in background tabs */
+const groupRefreshTimer=setInterval(()=>{if(!document.hidden&&DB&&ready&&ui.view==='groups'&&!ui.gBusy)loadGroups()},60000);
 /* the plan box in the group view: create it, or follow it together with the other members */
 function groupPrayersHTML(){
   const G=ui.gplans||{},rows=[];
