@@ -172,6 +172,7 @@ create policy "Users can update their own group membership name"
   with check (user_id = (select auth.uid()));
 
 drop policy if exists "Users can read own Bible Tracker summary" on public.summaries;
+drop policy if exists "Users can read own and group member summaries" on public.summaries;
 drop policy if exists "Group members can read fellow member summaries" on public.summaries;
 create policy "Users can read own and group member summaries"
   on public.summaries for select to authenticated
