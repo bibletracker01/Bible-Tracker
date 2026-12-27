@@ -758,10 +758,13 @@ function sbMakeDB(sb,uid,name){
   function groupDoc(gid){
     return{
       async get(){
-        const g=ok(await sb.from('groups').select('*').eq('id',gid).maybeSingle());
+        const g=ok(await sb.from('groups').select('id,name,invite_code,exp,owner_id,since,plan,quiz,quiz_log,prayers').eq('id',gid).maybeSingle());
         if(!g)return{exists:false,id:gid,data:function(){return undefined}};
         const d=dataOf(g,await membersOf(gid));
         return{exists:true,id:gid,data:function(){return d}};
+      },
+      async getSummary(){
+        return ok(await sb.from('groups').select('id,name,owner_id,since,quiz_log,plan,prayers').eq('id',gid).maybeSingle());
       },
       async set(d){
         ok(await sb.from('groups').insert({id:gid,name:d.name,invite_code:d.code,exp:d.exp||null,owner_id:uid,since:d.since||null,
@@ -810,8 +813,10 @@ function sbMakeDB(sb,uid,name){
         };
       },
       onSnapshot:function(cb,err){
-        let stopped=false;
-        async function load(){
+        let stopped=false,loading=false,lastLoadedAt=0;
+        async function load(force=false){
+          if(stopped||loading||(!force&&Date.now()-lastLoadedAt<120000))return;
+          loading=true;
           const seq=wseq;
           try{
             const rows=ok(await sb.from('user_docs').select('doc_id,data').eq('user_id',uid))||[];
@@ -821,16 +826,21 @@ function sbMakeDB(sb,uid,name){
             const arr=Object.keys(map).map(function(id){return{id:id,exists:true,data:function(){return map[id]}}});
             cb({docs:arr,metadata:{fromCache:false}});
           }catch(e){if(!stopped&&err)err(e)}
+          finally{loading=false;lastLoadedAt=Date.now()}
         }
-        load();
+        load(true);
         function vis(){if(!document.hidden)load()}
         if(typeof document!=='undefined')document.addEventListener('visibilitychange',vis);
-        const iv=setInterval(function(){if(typeof document==='undefined'||!document.hidden)load()},60000);
+        const iv=setInterval(function(){if(typeof document==='undefined'||!document.hidden)load()},120000);
         return function(){stopped=true;clearInterval(iv);if(typeof document!=='undefined')document.removeEventListener('visibilitychange',vis)};
       }
     };
   }
   return{
+    summaries:async function(ids){
+      if(!Array.isArray(ids)||!ids.length)return[];
+      return ok(await sb.from('summaries').select('user_id,data').in('user_id',ids))||[];
+    },
     joinGroupByCode:function(code){return ok(sb.rpc('join_group',{p_invite_code:code}))},
     doc:function(path){
       const p=path.split('/');
@@ -2059,14 +2069,34 @@ function mySummary(since){
     otRounds:Math.min(...s.all.slice(0,39).flat()),ntRounds:Math.min(...s.all.slice(39).flat()),bible:s.pct,ringP:total(dayData(today))/(meta().goal*60),ringMin:Math.round(total(dayData(today))/60),goal:meta().goal,rounds:s.round,ot:otR/otN*100,nt:ntR/ntN*100,
     fav:counts[fi]>0?bn(fi):'',lit:doneBooks().length,updated:Date.now(),since:since||null,cov:since?sinceCover(since):null};
 }
+let lastSummarySignature='',lastSummaryUser='';
 async function pushSummary(){
   const ids=groupIds();
   if(!DB||!UID||!ids.length)return;
   const covs={},gq={};
   for(const gid of ids){
-    try{const g=await DB.doc('groups/'+gid).get();const sd=g.exists?(g.data().since||null):null;if(sd)covs[gid]={since:sd,cov:sinceCover(sd)};const log=g.exists?(g.data().quizLog||[]):[];const res=[];log.forEach((e,i)=>{const rq=gmG()[e.mode]?gmG()[e.mode]['grp-'+e.sid]:null;if(rq)res.push(groupQuizResult(e,rq,i>=log.length-6))});if(res.length)gq[gid]=res.slice(-12)}catch(e){}
+    try{
+      const g=await DB.doc('groups/'+gid).getSummary();
+      const sd=g?.since||null;
+      if(sd)covs[gid]={since:sd,cov:sinceCover(sd)};
+      const log=g?.quiz_log||[];
+      const res=[];
+      log.forEach((e,i)=>{const rq=gmG()[e.mode]?gmG()[e.mode]['grp-'+e.sid]:null;if(rq)res.push(groupQuizResult(e,rq,i>=log.length-6))});
+      if(res.length)gq[gid]=res.slice(-12);
+    }catch(e){}
   }
-  try{const gp={};for(const gid of ids){const pl=ui.gplans?.[gid]?.plan,mine=docs[gpKey(gid)];gp[gid]=pl&&mine&&mine.pid===pl.id?Object.keys(mine.done||{}).length:0}await DB.doc('summaries/'+UID).set({...mySummary(null),covs,gp,gq})}catch(e){}
+  try{
+    const gp={};
+    for(const gid of ids){const pl=ui.gplans?.[gid]?.plan,mine=docs[gpKey(gid)];gp[gid]=pl&&mine&&mine.pid===pl.id?Object.keys(mine.done||{}).length:0}
+    const summary={...mySummary(null),covs,gp,gq};
+    const signaturePayload={...summary};
+    delete signaturePayload.updated;
+    const signature=JSON.stringify(signaturePayload);
+    if(lastSummaryUser===UID&&lastSummarySignature===signature)return;
+    await DB.doc('summaries/'+UID).set({...summary,updated:Date.now()});
+    lastSummaryUser=UID;
+    lastSummarySignature=signature;
+  }catch(e){}
 }
 /* share of the Bible read (at least once) on days from the given date on */
 function sinceCover(since){
@@ -2120,15 +2150,28 @@ async function loadGroups(){
   const started=Date.now();
   await pushSummary();
   const out={};
-  await Promise.all(ids.map(async gid=>{
+  const fetchedGroups=await Promise.all(ids.map(async gid=>{
     try{
       const g=await DB.doc('groups/'+gid).get();
-      if(!g.exists){out[gid]={missing:true};return}
-      const gd=g.data(),mem=gd.members||{},mids=Object.keys(mem);
-      const rows=await Promise.all(mids.map(async id=>{let sum=null;try{const x=await DB.doc('summaries/'+id).get();sum=x.exists?x.data():null}catch(e){}return{id,name:mem[id]||'—',sum}}));
-      out[gid]={...gd,id:gid,rows};
-    }catch(e){}
+      if(!g.exists)return{gid,missing:true};
+      const gd=g.data();
+      return{gid,gd,mids:Object.keys(gd.members||{})};
+    }catch(e){return{gid,error:e}}
   }));
+  const allMemberIds=[...new Set(fetchedGroups.flatMap(g=>g?.mids||[]))];
+  let summariesByUser={};
+  try{
+    const rows=await DB.summaries(allMemberIds);
+    summariesByUser=Object.fromEntries((rows||[]).map(row=>[row.user_id,row.data]));
+  }catch(e){}
+  for(const item of fetchedGroups){
+    if(!item)continue;
+    if(item.missing){out[item.gid]={missing:true};continue}
+    if(item.error)continue;
+    const gd=item.gd,mem=gd.members||{};
+    const rows=(item.mids||[]).map(id=>({id,name:mem[id]||'—',sum:summariesByUser[id]||null}));
+    out[item.gid]={...gd,id:item.gid,rows};
+  }
   /* keep the spinner visible long enough to notice */
   const wait=Math.max(0,700-(Date.now()-started));
   if(wait)await new Promise(r=>setTimeout(r,wait));
@@ -2281,19 +2324,67 @@ let ROH=null,ROH_PROMISE=null;
 const BIBLE_DB_URL='https://zvlfbygqpuatvvejrpwq.supabase.co';
 const BIBLE_DB_KEY='sb_publishable_2KIH1Kq5YmMsgp3lmIw5Wg_nRIOQliQ';
 const BIBLE_CACHE={};
+const BIBLE_IDB_NAME='bt-bible-translations-v1';
+let BIBLE_IDB_PROMISE=null;
+function bibleIDB(){
+  if(!window.indexedDB)return Promise.resolve(null);
+  if(!BIBLE_IDB_PROMISE)BIBLE_IDB_PROMISE=new Promise(resolve=>{
+    let req;
+    try{req=indexedDB.open(BIBLE_IDB_NAME,1)}catch(e){resolve(null);return}
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('translations'))db.createObjectStore('translations',{keyPath:'code'})};
+    req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db)};
+    req.onerror=()=>resolve(null);
+    req.onblocked=()=>resolve(null);
+  });
+  return BIBLE_IDB_PROMISE;
+}
+async function bibleCacheGet(code){
+  const db=await bibleIDB();if(!db)return null;
+  return new Promise(resolve=>{
+    try{
+      const req=db.transaction('translations','readonly').objectStore('translations').get(code);
+      req.onsuccess=()=>resolve(req.result||null);
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null)}
+  });
+}
+async function bibleCachePut(record){
+  const db=await bibleIDB();if(!db)return;
+  await new Promise(resolve=>{
+    try{
+      const tx=db.transaction('translations','readwrite');
+      tx.objectStore('translations').put(record);
+      tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);tx.onabort=()=>resolve(false);
+    }catch(e){resolve(false)}
+  });
+}
 async function fetchBibleTranslation(code){
   if(BIBLE_CACHE[code])return BIBLE_CACHE[code];
   const task=(async()=>{
-    const url=BIBLE_DB_URL+'/rest/v1/bible_translations?code=eq.'+encodeURIComponent(code)+'&select=translation,payload';
-    const response=await fetch(url,{headers:{apikey:BIBLE_DB_KEY,Authorization:'Bearer '+BIBLE_DB_KEY}});
-    if(!response.ok)throw new Error('Preklad '+String(code).toUpperCase()+' sa nepodarilo načítať zo Supabase (HTTP '+response.status+').');
-    const rows=await response.json();
-    if(!Array.isArray(rows)||rows.length!==1||!rows[0].payload||!Array.isArray(rows[0].payload.books))throw new Error('Preklad '+String(code).toUpperCase()+' v databáze chýba alebo má neplatný formát.');
-    const payload=rows[0].payload;
-    if(payload.books.length!==66)throw new Error('Preklad '+String(code).toUpperCase()+' nemá všetkých 66 kníh.');
+    const headers={apikey:BIBLE_DB_KEY,Authorization:'Bearer '+BIBLE_DB_KEY};
+    const baseUrl=BIBLE_DB_URL+'/rest/v1/bible_translations?code=eq.'+encodeURIComponent(code);
+    const metaResponse=await fetch(baseUrl+'&select=translation,updated_at,source',{headers,cache:'no-store'});
+    if(!metaResponse.ok)throw new Error('Verziu prekladu '+String(code).toUpperCase()+' sa nepodarilo overiť (HTTP '+metaResponse.status+').');
+    const metaRows=await metaResponse.json();
+    if(!Array.isArray(metaRows)||metaRows.length!==1)throw new Error('Preklad '+String(code).toUpperCase()+' v databáze chýba.');
+    const meta=metaRows[0],version=String(meta.updated_at||'');
+    let cached=await bibleCacheGet(code),payload=cached&&version&&cached.updated_at===version?cached.payload:null;
+    let translation=meta.translation||String(code).toUpperCase(),source=meta.source||'';
+    if(!payload){
+      const response=await fetch(baseUrl+'&select=translation,payload,updated_at,source',{headers,cache:'no-store'});
+      if(!response.ok)throw new Error('Preklad '+String(code).toUpperCase()+' sa nepodarilo načítať zo Supabase (HTTP '+response.status+').');
+      const rows=await response.json();
+      if(!Array.isArray(rows)||rows.length!==1||!rows[0].payload||!Array.isArray(rows[0].payload.books))throw new Error('Preklad '+String(code).toUpperCase()+' má neplatný formát.');
+      payload=rows[0].payload;
+      translation=rows[0].translation||payload.translation||translation;
+      source=rows[0].source||payload.source||source;
+      const updatedAt=String(rows[0].updated_at||version);
+      if(updatedAt)await bibleCachePut({code,updated_at:updatedAt,translation,source,payload,cached_at:Date.now()});
+    }
+    if(!payload||!Array.isArray(payload.books)||payload.books.length!==66)throw new Error('Preklad '+String(code).toUpperCase()+' nemá všetkých 66 kníh.');
     const books=payload.books.map(book=>({name:book.name,chapters:(book.chapters||[]).map(ch=>{const n=Number(ch.number??ch.chapter);return {number:n,chapter:n,verses:(ch.verses||[]).map(v=>{const vn=Number(v.number??v.verse);return {number:vn,verse:vn,text:String(v.text??'')}})}})}));
     if(books.some(b=>!b.name||!b.chapters.length||b.chapters.some(c=>!c.chapter||!c.verses.length)))throw new Error('Preklad '+String(code).toUpperCase()+' obsahuje neúplnú knihu alebo kapitolu.');
-    return {translation:rows[0].translation||payload.translation||String(code).toUpperCase(),source:payload.source||'',books};
+    return {translation,source:source||payload.source||'',books};
   })();
   BIBLE_CACHE[code]=task;
   try{return await task}catch(e){delete BIBLE_CACHE[code];throw e}
@@ -2677,12 +2768,12 @@ async function gpDelete(gid){
 async function loadGroupPlans(){
   const ids=groupIds();if(!DB||!ids.length)return;
   const out={};
-  await Promise.all(ids.map(async gid=>{try{const s=await DB.doc('groups/'+gid).get();if(s.exists){const d=s.data();out[gid]={name:d.name,plan:d.plan||null,owner:d.owner,prayers:d.prayers||[]}}}catch(e){const o=ui.gplans?.[gid];if(o)out[gid]=o}}));
+  await Promise.all(ids.map(async gid=>{try{const d=await DB.doc('groups/'+gid).getSummary();if(d){out[gid]={name:d.name,plan:d.plan||null,owner:d.owner_id,prayers:d.prayers||[]}}}catch(e){const o=ui.gplans?.[gid];if(o)out[gid]=o}}));
   ui.gplans=out;render();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&ready&&!ui.pf&&!sheet.isOpen?.()){loadGroupPlans();if(ui.view==='groups'&&!ui.gBusy)loadGroups()}});
 /* refresh member summaries while the group view is open; pause in background tabs */
-const groupRefreshTimer=setInterval(()=>{if(!document.hidden&&DB&&ready&&ui.view==='groups'&&!ui.gBusy)loadGroups()},60000);
+const groupRefreshTimer=setInterval(()=>{if(!document.hidden&&DB&&ready&&ui.view==='groups'&&!ui.gBusy)loadGroups()},120000);
 /* the plan box in the group view: create it, or follow it together with the other members */
 function groupPrayersHTML(){
   const G=ui.gplans||{},rows=[];
