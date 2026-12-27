@@ -2324,19 +2324,67 @@ let ROH=null,ROH_PROMISE=null;
 const BIBLE_DB_URL='https://zvlfbygqpuatvvejrpwq.supabase.co';
 const BIBLE_DB_KEY='sb_publishable_2KIH1Kq5YmMsgp3lmIw5Wg_nRIOQliQ';
 const BIBLE_CACHE={};
+const BIBLE_IDB_NAME='bt-bible-translations-v1';
+let BIBLE_IDB_PROMISE=null;
+function bibleIDB(){
+  if(!window.indexedDB)return Promise.resolve(null);
+  if(!BIBLE_IDB_PROMISE)BIBLE_IDB_PROMISE=new Promise(resolve=>{
+    let req;
+    try{req=indexedDB.open(BIBLE_IDB_NAME,1)}catch(e){resolve(null);return}
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('translations'))db.createObjectStore('translations',{keyPath:'code'})};
+    req.onsuccess=()=>{const db=req.result;db.onversionchange=()=>db.close();resolve(db)};
+    req.onerror=()=>resolve(null);
+    req.onblocked=()=>resolve(null);
+  });
+  return BIBLE_IDB_PROMISE;
+}
+async function bibleCacheGet(code){
+  const db=await bibleIDB();if(!db)return null;
+  return new Promise(resolve=>{
+    try{
+      const req=db.transaction('translations','readonly').objectStore('translations').get(code);
+      req.onsuccess=()=>resolve(req.result||null);
+      req.onerror=()=>resolve(null);
+    }catch(e){resolve(null)}
+  });
+}
+async function bibleCachePut(record){
+  const db=await bibleIDB();if(!db)return;
+  await new Promise(resolve=>{
+    try{
+      const tx=db.transaction('translations','readwrite');
+      tx.objectStore('translations').put(record);
+      tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);tx.onabort=()=>resolve(false);
+    }catch(e){resolve(false)}
+  });
+}
 async function fetchBibleTranslation(code){
   if(BIBLE_CACHE[code])return BIBLE_CACHE[code];
   const task=(async()=>{
-    const url=BIBLE_DB_URL+'/rest/v1/bible_translations?code=eq.'+encodeURIComponent(code)+'&select=translation,payload';
-    const response=await fetch(url,{headers:{apikey:BIBLE_DB_KEY,Authorization:'Bearer '+BIBLE_DB_KEY}});
-    if(!response.ok)throw new Error('Preklad '+String(code).toUpperCase()+' sa nepodarilo načítať zo Supabase (HTTP '+response.status+').');
-    const rows=await response.json();
-    if(!Array.isArray(rows)||rows.length!==1||!rows[0].payload||!Array.isArray(rows[0].payload.books))throw new Error('Preklad '+String(code).toUpperCase()+' v databáze chýba alebo má neplatný formát.');
-    const payload=rows[0].payload;
-    if(payload.books.length!==66)throw new Error('Preklad '+String(code).toUpperCase()+' nemá všetkých 66 kníh.');
+    const headers={apikey:BIBLE_DB_KEY,Authorization:'Bearer '+BIBLE_DB_KEY};
+    const baseUrl=BIBLE_DB_URL+'/rest/v1/bible_translations?code=eq.'+encodeURIComponent(code);
+    const metaResponse=await fetch(baseUrl+'&select=translation,updated_at,source',{headers,cache:'no-store'});
+    if(!metaResponse.ok)throw new Error('Verziu prekladu '+String(code).toUpperCase()+' sa nepodarilo overiť (HTTP '+metaResponse.status+').');
+    const metaRows=await metaResponse.json();
+    if(!Array.isArray(metaRows)||metaRows.length!==1)throw new Error('Preklad '+String(code).toUpperCase()+' v databáze chýba.');
+    const meta=metaRows[0],version=String(meta.updated_at||'');
+    let cached=await bibleCacheGet(code),payload=cached&&version&&cached.updated_at===version?cached.payload:null;
+    let translation=meta.translation||String(code).toUpperCase(),source=meta.source||'';
+    if(!payload){
+      const response=await fetch(baseUrl+'&select=translation,payload,updated_at,source',{headers,cache:'no-store'});
+      if(!response.ok)throw new Error('Preklad '+String(code).toUpperCase()+' sa nepodarilo načítať zo Supabase (HTTP '+response.status+').');
+      const rows=await response.json();
+      if(!Array.isArray(rows)||rows.length!==1||!rows[0].payload||!Array.isArray(rows[0].payload.books))throw new Error('Preklad '+String(code).toUpperCase()+' má neplatný formát.');
+      payload=rows[0].payload;
+      translation=rows[0].translation||payload.translation||translation;
+      source=rows[0].source||payload.source||source;
+      const updatedAt=String(rows[0].updated_at||version);
+      if(updatedAt)await bibleCachePut({code,updated_at:updatedAt,translation,source,payload,cached_at:Date.now()});
+    }
+    if(!payload||!Array.isArray(payload.books)||payload.books.length!==66)throw new Error('Preklad '+String(code).toUpperCase()+' nemá všetkých 66 kníh.');
     const books=payload.books.map(book=>({name:book.name,chapters:(book.chapters||[]).map(ch=>{const n=Number(ch.number??ch.chapter);return {number:n,chapter:n,verses:(ch.verses||[]).map(v=>{const vn=Number(v.number??v.verse);return {number:vn,verse:vn,text:String(v.text??'')}})}})}));
     if(books.some(b=>!b.name||!b.chapters.length||b.chapters.some(c=>!c.chapter||!c.verses.length)))throw new Error('Preklad '+String(code).toUpperCase()+' obsahuje neúplnú knihu alebo kapitolu.');
-    return {translation:rows[0].translation||payload.translation||String(code).toUpperCase(),source:payload.source||'',books};
+    return {translation,source:source||payload.source||'',books};
   })();
   BIBLE_CACHE[code]=task;
   try{return await task}catch(e){delete BIBLE_CACHE[code];throw e}
