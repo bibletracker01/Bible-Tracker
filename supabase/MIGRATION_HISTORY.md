@@ -26,6 +26,7 @@ from the recorded applied statements; they were not reconstructed from memory.
 | 20261226161835 | bible_krillion_starter_bank | `migrations/20261226161835_bible_krillion_starter_bank.sql` |
 | 20261226162026 | rollback_krillion_from_private_tracker | `migrations/20261226162026_rollback_krillion_from_private_tracker.sql` |
 | 20261227183918 | tighten_bible_tracker_api_privileges | `migrations/20261227183918_tighten_bible_tracker_api_privileges.sql` |
+| 20261227185115 | normalize_existing_bible_translation_data | `migrations/20261227185115_normalize_existing_bible_translation_data.sql` |
 
 ## LifeOS migrations intentionally left alone
 
@@ -41,8 +42,9 @@ No LifeOS schema, table, function, edge function or migration was modified.
 
 ## Current status and safe use
 
-- Production reports all 19 migration records; 15 non-LifeOS SQL files are tracked here.
+- Production reports all 20 migration records; all 16 non-LifeOS SQL migration files are tracked here.
 - The security migration `20261227183918` has already been applied to production.
+- `20261227185115` copied the existing 8 translation payloads into the normalized book table (66 rows per translation) and finalized each record. It preserved the original JSON books arrays byte-for-byte at the JSON value level (verified with MD5 hashes).
 - These files are a historical mirror. Do not execute old migrations against the already
   migrated production database. Use the Supabase migration workflow for future changes.
 - `tests/security_privileges.sql` contains read-only privilege assertions for the current
