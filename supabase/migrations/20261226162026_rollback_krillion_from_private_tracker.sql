@@ -1,0 +1,26 @@
+
+drop function if exists public.krillion_get_room(text);
+drop function if exists public.krillion_finish_round(uuid);
+drop function if exists public.krillion_submit_answer(uuid,text);
+drop function if exists public.krillion_start_round(uuid);
+drop function if exists public.krillion_join_room(text);
+drop function if exists public.krillion_create_room(text,text,integer,uuid,integer);
+drop function if exists public.krillion_join_group(text);
+drop function if exists public.krillion_create_group(text,text);
+drop function if exists public.krillion_recalculate_answer_points(uuid);
+drop function if exists public.krillion_normalize_text(text);
+drop function if exists private.krillion_is_room_member(uuid) cascade;
+drop function if exists private.krillion_is_group_member(uuid) cascade;
+drop function if exists private.krillion_is_admin() cascade;
+drop table if exists public.krillion_submissions cascade;
+drop table if exists public.krillion_round_answer_scores cascade;
+drop table if exists public.krillion_rounds cascade;
+drop table if exists public.krillion_room_players cascade;
+drop table if exists public.krillion_rooms cascade;
+drop table if exists public.krillion_group_members cascade;
+drop table if exists public.krillion_groups cascade;
+drop table if exists public.krillion_answer_suggestions cascade;
+drop table if exists public.krillion_answer_observations cascade;
+drop table if exists public.krillion_answers cascade;
+drop table if exists public.krillion_questions cascade;
+drop table if exists public.krillion_admins cascade;
