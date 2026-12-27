@@ -8,7 +8,6 @@ const ALLOWED_CODES = new Set(["roh", "slb", "seb", "ssv", "cep", "bkr", "b21", 
 const ALLOWED_ORIGINS = new Set([
   "https://bible-tracker-tau-two.vercel.app",
   "https://bible-tracker-git-main-bible-tracker.vercel.app",
-  "https://bible-tracker-bible-tracker.vercel.app"
 ]);
 
 function headers(origin: string) {
