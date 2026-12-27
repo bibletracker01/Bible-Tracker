@@ -1,0 +1,1 @@
+drop table if exists public.bible_import_chunks;
