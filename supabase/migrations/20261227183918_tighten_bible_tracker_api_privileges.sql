@@ -1,9 +1,9 @@
--- Restrict Data API privileges for Bible Tracker's exposed public schema.
--- Applied to project zvlfbygqpuatvvejrpwq on 2026-12-27.
---
--- Row-level security does not protect TRUNCATE, REFERENCES or TRIGGER privileges.
--- Bible Tracker needs only operation-specific grants governed by its existing RLS
--- policies. This migration leaves all policies and all LifeOS objects untouched.
+-- Restored verbatim from supabase_migrations.schema_migrations.
+-- Original applied migration version: 20261227183918 (tighten_bible_tracker_api_privileges).
+-- This file mirrors the SQL already applied to production; do not re-run it there.
+
+-- Tighten existing Bible Tracker Data API grants and the defaults controlled by postgres.
+-- Supabase's separate supabase_admin defaults are platform-managed and are not changed here.
 
 REVOKE TRUNCATE, REFERENCES, TRIGGER
 ON ALL TABLES IN SCHEMA public
@@ -17,7 +17,6 @@ BEGIN
 END
 $$;
 
--- Tighten defaults for objects created by the postgres role in public.
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
   REVOKE ALL ON TABLES FROM anon, authenticated;
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
