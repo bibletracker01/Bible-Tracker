@@ -1124,7 +1124,7 @@ const off=()=>'';
 
 /* ---------- views ---------- */
 const ui={view:'home',test:0,open:null,sTest:null,sBook:null,month:day().slice(0,7),cat:'all',draft:'',draftCat:'',ai:'',aiBusy:false,backup:false};
-const TABS=['home','stats','bible','notes','memo','pray','books','dev','mis','sermons','groups','games'];
+const TABS=['home','stats','bible','notes','memo','pray','books','dev','mis','sermons','groups']; /* karta Kvíz ('games') je na želanie skrytá; hra aj uložené výsledky zostávajú */
 /* "less text" swaps words for icons; the words stay as aria-labels */
 const mini=()=>false;
 const labels=()=>!!meta().labels&&!mini();
@@ -2116,7 +2116,7 @@ function mySummary(since){
   let fcB=null,fcN2=0;s.all.forEach((a,i)=>a.forEach((n,c)=>{if(n>fcN2){fcN2=n;fcB=[i,c]}}));
   return {name:meta().userName||'',all:agg(()=>true),week:agg(d=>d>=wk),month:agg(d=>d.startsWith(mo)),year:agg(d=>d.startsWith(yr)),
     otRounds:Math.min(...s.all.slice(0,39).flat()),ntRounds:Math.min(...s.all.slice(39).flat()),bible:s.pct,ringP:total(dayData(today))/(meta().goal*60),ringMin:Math.round(total(dayData(today))/60),goal:meta().goal,rounds:s.round,ot:otR/otN*100,nt:ntR/ntN*100,
-    fav:counts[fi]>0?bn(fi):'',favN:counts[fi]||0,favR:counts[fi]>0?Math.min(...s.all[fi]):0,favCh:fcB?bn(fcB[0])+' '+(fcB[1]+1):'',favChN:fcN2,booksToday:[...new Set(dayData(today).ch.map(([i])=>i))].filter(i=>i>=0&&i<V.length).map(bn),booksYear:bibleCompletions(true).filter(([d])=>d.startsWith(yr)).length,booksAll:bibleCompletions(true).length,lit:doneBooks().length,updated:Date.now(),since:since||null,cov:since?sinceCover(since):null};
+    fav:counts[fi]>0?bn(fi):'',favN:counts[fi]||0,favR:counts[fi]>0?Math.min(...s.all[fi]):0,favCh:fcB?bn(fcB[0])+' '+(fcB[1]+1):'',favChN:fcN2,booksToday:[...new Set(dayData(today).ch.map(([i])=>i))].filter(i=>i>=0&&i<V.length).map(bn),booksYear:bibleCompletions(true).filter(([d])=>d.startsWith(yr)).length,booksAll:bibleCompletions(true).length,lit:doneBooks().length,days:gRecent(),streak:streaks().cur,updated:Date.now(),since:since||null,cov:since?sinceCover(since):null};
 }
 async function pushSummary(){
   const ids=groupIds();
@@ -6075,6 +6075,44 @@ html:root .gav .gav-p{fill:none;stroke:var(--mc)!important;stroke-width:4;stroke
 html:root .gmore{display:flex;align-items:center;justify-content:center;gap:4px;width:100%;min-height:38px;margin-top:10px;padding:6px;background:none;border:0!important;box-shadow:none!important;color:var(--mut);font-size:14px;transform:none}
 .gmore svg{width:18px;height:18px}
 .gmem .mlist{border-top:1px solid var(--soft);padding-top:6px}
+/* skupina: grafy čítania */
+.gcard{padding:16px!important}.gcard h3{margin:0;font-size:17px}
+.gtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.gtile{background:var(--card2);border-radius:14px;padding:10px 8px;text-align:center;min-width:0}
+.gtile b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}.gtile span{display:block;margin-top:2px;font-size:12px;color:var(--mut)}
+.gtiles.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gheat{width:100%;border-collapse:separate;border-spacing:3px;margin-top:12px;table-layout:fixed}
+.gheat th{font-weight:500;font-size:12px;color:var(--mut);padding:2px 0;text-align:center}
+.gheat th:first-child{width:27%;text-align:left;font-size:14px;color:var(--fg);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gheat thead th.now{color:var(--fg);font-weight:700}
+.gheat td{height:36px;padding:0;border-radius:9px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums;color:var(--fg);background:color-mix(in srgb,var(--acc) var(--q,0%),var(--card2))}
+.gheat td.z{color:var(--mut)}.gheat td.no{background:none;font-size:12px;color:var(--mut);text-align:left;padding-left:6px}
+.gheat tfoot td{background:none;height:24px;font-weight:700}.gheat tfoot th:first-child{color:var(--mut)}
+html:is(.ipad,.desk) .gheat th:first-child{width:22%}
+.gcols{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);height:74px;margin-top:10px;border-bottom:1px solid var(--card2)}
+html:root .gcols button{all:unset;display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0 1px;box-sizing:border-box;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gcols button i{display:block;width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--acc);opacity:.62}
+.gcols button.now i,.gcols button:is(:hover,:focus-visible,.on) i{opacity:1}
+html:root .gcols button:focus-visible{outline:2px solid var(--fg);outline-offset:-2px;border-radius:4px}
+.gcols>u{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mut);pointer-events:none;text-decoration:none}
+.gcap>:last-child{text-align:right}.gcap{display:flex;justify-content:space-between;gap:10px;margin-top:5px;font-size:12px;color:var(--mut)}
+.gdon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px;text-align:center;font-size:13px;color:var(--mut)}
+.gdon div>span{position:relative;display:grid;place-items:center;width:78px;height:78px;margin:0 auto 5px}
+.gdon svg{position:absolute;inset:0;width:100%;height:100%}.gdon b{font-size:15px;color:var(--fg)}
+html:root .gdon circle{fill:none;stroke-width:5;stroke:color-mix(in srgb,var(--dc) 24%,transparent)!important}
+html:root .gdon circle+circle{stroke:var(--dc)!important;stroke-linecap:round}
+.gvs{display:grid;gap:16px;margin-top:14px}
+.gvs .row{gap:8px;align-items:baseline}
+.gvb{display:grid;grid-template-columns:62px minmax(0,1fr) minmax(84px,auto);gap:3px 10px;align-items:center;margin-top:6px;font-size:13px}
+.gvb i{display:block;height:12px;border-radius:0 4px 4px 0;min-width:2px;background:var(--acc)}.gvb i.oth{background:var(--mut);opacity:.65}
+.gvb b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.gtabw{overflow-x:auto;margin-top:10px}
+.gtabw table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+.gtabw :is(th,td){padding:9px 0 9px 14px;text-align:right;border-top:1px solid var(--card2);font-variant-numeric:tabular-nums}
+.gtabw thead th{border:0;font-size:12px;font-weight:500;color:var(--mut)}
+.gtabw th:first-child{position:sticky;left:0;background:var(--card);text-align:left;padding:9px 6px 9px 0;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.gtabw td.top{font-weight:800}.gtabw td.top::before{content:'★ ';color:var(--acct,var(--acc));font-size:11px}
+.gflame{display:inline-flex;align-items:center;gap:2px;white-space:nowrap;font-weight:700}.gflame svg{width:16px;height:16px;color:var(--acct,var(--acc))}
 .gfeed{padding:14px!important}
 .gadd{gap:8px}.gadd input{flex:1;min-width:0}
 .gpost{display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--soft)}

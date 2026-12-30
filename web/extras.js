@@ -320,7 +320,37 @@ function gMembers(gv){
 }
 const gIni=n=>esc([...n.replace(/[^\p{L}\p{N} ]/gu,'').trim()].slice(0,1).join('').toUpperCase()||'?');
 function gAva(p,size=48){const r=21,c=2*Math.PI*r,q=Math.min(1,p.min/p.goal);return `<span class="gav" style="width:${size}px;height:${size}px;--mc:${p.col}"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="${r}" class="gav-t"/>${q>0?`<circle cx="24" cy="24" r="${r}" class="gav-p" stroke-dasharray="${c*q} ${c}" transform="rotate(-90 24 24)"/>`:''}</svg><b>${gIni(p.name)}</b></span>`}
-const gBar=(l,v,col)=>{const x=Math.max(0,Math.min(100,+v||0));return `<div class="gbar"><span>${l}</span><i><em style="width:${x?Math.max(x,2):0}%;background:${col}"></em></i><b>${v==null?'—':pctText(+v)}</b></div>`};
+/* posledných 14 dní pre skupinu: {dátum:[minúty, kapitoly]}, len dni s čítaním */
+const G_DAYS=14;
+const gRecent=()=>{const o={};for(let i=0;i<G_DAYS;i++){const d=day(-i),x=dayData(d),m=Math.round(total(x)/60),c=x.ch.length;if(m||c)o[d]=[m,c]}return o};
+const gDays=p=>{const d=p.me?gRecent():p.s?.days;return d&&typeof d==='object'?d:null};
+const gAt=(D,d)=>{const x=D?.[d];return Array.isArray(x)?[+x[0]||0,+x[1]||0]:[0,0]};
+const gUnit=()=>meta().noTime?1:0;
+const gVal=(n,u)=>u?L3(`${n} kap.`,`${n} kap.`,`${n} ch.`):fmt(n*60);
+const gWd=d=>parse(d).toLocaleDateString(['sk','cs','en'][li()],{weekday:'short'}).replace('.','');
+const gFlame=n=>n>1?`<span class="gflame small" title="${L3('Dní po sebe','Dní v řadě','Days in a row')}">${ic('flame')}${n}</span>`:'';
+const gStreak=p=>p.me?streaks().cur:+p.s?.streak||0;
+/* celá skupina za 7 dní: kto čítal v ktorý deň a koľko */
+function gWeek(P){
+  const u=gUnit(),D=[...Array(7)].map((_,i)=>day(i-6)),M=P.map(p=>({p,d:gDays(p)})),has=M.filter(m=>m.d);if(!has.length)return '';
+  const sumD=D.map(d=>sum(has,m=>gAt(m.d,d)[u])),tot=k=>sum(has,m=>sum(D,d=>gAt(m.d,d)[k])),mx=Math.max(1,...has.flatMap(m=>D.map(d=>gAt(m.d,d)[u]))),bi=sumD.indexOf(Math.max(...sumD));
+  const cell=n=>`<td${n?` style="--q:${Math.round(14+n/mx*42)}%"`:' class="z"'}>${n||'·'}</td>`;
+  return `<section class="card gcard"><h3>${L3('Posledných 7 dní','Posledních 7 dní','Last 7 days')}</h3>
+  <div class="gtiles">${u?`<div class="gtile"><b>${sumD.filter(Boolean).length} / 7</b><span>${L3('dní s čítaním','dní se čtením','days with reading')}</span></div>`:`<div class="gtile"><b>${fmt(tot(0)*60)}</b><span>${L3('čítali ste spolu','četli jste spolu','read together')}</span></div>`}<div class="gtile"><b>${tot(1)}</b><span>${L3('kapitol spolu','kapitol spolu','chapters together')}</span></div><div class="gtile"><b>${sumD[bi]?gWd(D[bi]):'—'}</b><span>${L3('najsilnejší deň','nejsilnější den','strongest day')}</span></div></div>
+  <table class="gheat"><thead><tr><th></th>${D.map(d=>`<th scope="col" class="${d===day()?'now':''}">${gWd(d)}</th>`).join('')}</tr></thead>
+  <tbody>${M.map(({p,d})=>`<tr><th scope="row">${esc(p.name)}</th>${d?D.map(x=>cell(gAt(d,x)[u])).join(''):`<td class="no" colspan="7">${L3('Ukáže sa po otvorení novej verzie.','Ukáže se po otevření nové verze.','Shows after opening the new version.')}</td>`}</tr>`).join('')}</tbody>
+  ${has.length>1?`<tfoot><tr><th scope="row">${L3('Spolu','Spolu','Total')}</th>${sumD.map(n=>`<td>${n||'·'}</td>`).join('')}</tr></tfoot>`:''}</table><p class="mut small" style="margin:6px 0 0">${u?L3('Čísla sú kapitoly za deň.','Čísla jsou kapitoly za den.','Numbers are chapters per day.'):L3('Čísla sú minúty za deň.','Čísla jsou minuty za den.','Numbers are minutes per day.')}</p></section>`;
+}
+/* stĺpce jedného človeka za 14 dní; ťuknutie na deň ukáže presné číslo */
+function gCols(p){
+  const D=gDays(p);if(!D)return '';
+  const u=gUnit(),L=[...Array(G_DAYS)].map((_,i)=>day(i-G_DAYS+1)),V_=L.map(d=>gAt(D,d)),mx=Math.max(1,...V_.map(x=>x[u]),u?0:p.goal*1.15),n=V_.filter(x=>x[0]||x[1]).length,tip=(d,x)=>`${fd(d)}: ${u?'':fmt(x[0]*60)+', '}${gVal(x[1],1)}`;
+  const avg=gVal(Math.round(sum(V_,x=>x[u])/G_DAYS*(u?10:1))/(u?10:1),u);
+  return `<div class="gcols" role="group" aria-label="${L3('Posledných 14 dní','Posledních 14 dní','Last 14 days')}">${L.map((d,i)=>`<button type="button" class="${i===G_DAYS-1?'now':''}" data-x="gcol" data-v="${esc(tip(d,V_[i]))}" aria-label="${esc(tip(d,V_[i]))}" title="${esc(tip(d,V_[i]))}"><i style="height:${V_[i][u]?Math.max(4,V_[i][u]/mx*100):0}%"></i></button>`).join('')}${u?'':`<u style="bottom:${p.goal/mx*100}%"></u>`}</div>
+  <div class="gcap"><span class="gtip">${L3(`14 dní, čítanie v ${n}`,`14 dní, čtení v ${n}`,`14 days, read on ${n}`)}</span><span>${L3('priemer','průměr','average')} ${avg}${u?'':`, <span style="white-space:nowrap">${L3('cieľ','cíl','goal')} ${p.goal} min</span>`}</span></div>`;
+}
+const gDonut=(l,v,col)=>{const r=35,c=2*Math.PI*r,q=Math.max(0,Math.min(1,(+v||0)/100));return `<div><span style="--dc:${col}"><svg viewBox="0 0 78 78" aria-hidden="true"><circle cx="39" cy="39" r="${r}"/>${q?`<circle cx="39" cy="39" r="${r}" stroke-dasharray="${Math.max(1,c*q)} ${c}" transform="rotate(-90 39 39)"/>`:''}</svg><b>${v==null?'—':pctText(+v)}</b></span>${l}</div>`};
+const gTile=(v,l)=>`<div class="gtile"><b>${v}</b><span>${l}</span></div>`;
 function gHead(gid,gv,P,ids){
   const n=P.filter(p=>p.min>0||p.read).length;
   return `${ids.length>1?`<div class="chips gsw">${ids.map(g=>`<button class="${g===gid?'on':''}" data-a="gsel" data-gid="${g}" aria-pressed="${g===gid}">${esc(ui.gvs?.[g]?.name||'…')}</button>`).join('')}</div>`:''}
@@ -330,13 +360,13 @@ function gHead(gid,gv,P,ids){
 }
 function gMember(p,gid){
   const s=p.s,open=ui.gmOpen?.[p.id],sub=!s?'Zatiaľ bez údajov':p.min>0||p.read?(meta().noTime?'Dnes čítané':L3(`Dnes ${p.min} z ${p.goal} min`,`Dnes ${p.min} z ${p.goal} min`,`Today ${p.min} of ${p.goal} min`)):'Dnes zatiaľ bez čítania';
-  const L=(l,v)=>`<div class="mline"><span class="mut">${l}</span><b>${v}</b></div>`;
-  const plans=(()=>{try{return Object.entries(JSON.parse(p.sr?.plans||'{}'))}catch(e){return []}})();
-  return `<section class="card gmem" style="--mc:${p.col}"><div class="row" style="gap:12px;align-items:center">${gAva(p,54)}<div class="grow" style="min-width:0"><div class="gmn">${esc(p.name)}${p.me?` <span class="tag">${t('grpYou')}</span>`:''}</div><div class="small ${p.min>0||p.read?'gyes':'mut'}">${sub}</div></div></div>
+  const plans=(()=>{try{return Object.entries(JSON.parse(p.sr?.plans||'{}'))}catch(e){return []}})(),noT=meta().noTime;
+  return `<section class="card gmem" style="--mc:${p.col}"><div class="row" style="gap:12px;align-items:center">${gAva(p,54)}<div class="grow" style="min-width:0"><div class="gmn">${esc(p.name)}${p.me?` <span class="tag">${t('grpYou')}</span>`:''}</div><div class="small ${p.min>0||p.read?'gyes':'mut'}">${sub}</div></div>${meta().streaks!==false?gFlame(gStreak(p)):''}</div>
   ${p.read?`<div class="gread small">${esc(p.read)}</div>`:''}
-  ${s?`<div class="gbars">${gBar('Celá Biblia',s.bible,'var(--acc)')}${gBar('Starý zákon',s.ot,'#ff6a5e')}${gBar('Nový zákon',s.nt,'#e0a800')}</div>
+  ${s?`${gCols(p)}${noT?'':`<div class="gtiles">${gTile(fmt(s.week),t('sWeek'))}${gTile(fmt(s.month),t('sMonth'))}${gTile(fmt(s.year),t('sYear'))}</div>`}
+  <div class="gdon">${gDonut('Celá Biblia',s.bible,'var(--acc)')}${gDonut('Starý zákon',s.ot,'#ff6a5e')}${gDonut('Nový zákon',s.nt,'#e0a800')}</div>
   <button class="gmore" data-x="gmore" data-v="${p.id}" aria-expanded="${!!open}">${open?L3('Menej','Méně','Less'):L3('Viac','Více','More')} ${ic(open?'down':'right')}</button>
-  ${open?`<div class="mlist">${meta().noTime?'':L(t('sWeek'),fmt(s.week))+L(t('sMonth'),fmt(s.month))+L(t('sYear'),fmt(s.year))}${L('Celá Biblia prečítaná',(s.rounds||0)+'×')}${L('Obľúbená kniha',s.fav?esc(s.fav)+(s.favN?` (${s.favN})`:''):'—')}${L('Obľúbená kapitola',s.favCh?esc(s.favCh)+(s.favChN?` (${s.favChN}×)`:''):'—')}${L('Knihy Biblie tento rok',s.booksYear??0)}${L(t('sLit'),s.lit??0)}${plans.map(([n,x])=>L(esc(n),`${+x.hotovo||0}/${+x.spolu||0}`)).join('')}</div>`:''}`:''}</section>`;
+  ${open?`<div class="gtiles two" style="margin-top:4px">${gTile(s.fav?esc(s.fav)+(s.favN?` (${s.favN})`:''):'—','Obľúbená kniha')}${gTile(s.favCh?esc(s.favCh)+(s.favChN?` (${s.favChN}×)`:''):'—','Obľúbená kapitola')}${gTile((s.rounds||0)+'×','Celá Biblia prečítaná')}${gTile(s.booksYear??0,'Knihy Biblie tento rok')}${gTile(s.lit??0,t('sLit'))}${plans.map(([n,x])=>gTile(`${+x.hotovo||0} / ${+x.spolu||0}`,esc(n))).join('')}</div>`:''}`:''}</section>`;
 }
 const gWhen=d=>d&&/^\d{4}-\d\d-\d\d$/.test(d)?(d===day()?L3('Dnes','Dnes','Today'):fd(d)):'';
 function gPosts(gid,P,list,kind){
@@ -344,14 +374,29 @@ function gPosts(gid,P,list,kind){
   return `<section class="card gfeed"><div class="row gadd"><input id="${in_}" maxlength="600" placeholder="${pr?'Za čo sa máme modliť?':'Napíš skupine…'}" aria-label="${pr?'Pridať modlitbu':'Napísať na nástenku'}" class="grpin"><button class="pri" data-a="${pr?'gpray':'gdash'}" data-gid="${gid}">${L3('Pridať','Přidat','Add')}</button></div>
   ${list.length?[...list].reverse().map(x=>{const p=by[x.by]||{name:x.name||'—',col:'#8e8e93'};return `<div class="gpost"><span class="gdot" style="background:${p.col}">${gIni(x.name||p.name)}</span><div class="grow" style="min-width:0"><div class="small"><b>${esc(x.name||p.name)}</b> <span class="mut">${gWhen(x.d)}</span></div><div class="gtext">${esc(x.text)}</div></div>${x.by===UID?`<button class="icon" data-a="${pr?'gprayDel':'gdashDel'}" data-gid="${gid}" data-v="${esc(x.id)}" aria-label="${t('del')}">${ic('trash')}</button>`:''}</div>`}).join(''):`<p class="mut gempty">${pr?'Zatiaľ tu nie je žiadna modlitba.':'Na nástenke zatiaľ nič nie je.'}</p>`}</section>`;
 }
+/* ty a priemer ostatných */
+function gVersus(P){
+  const me=P.find(p=>p.me),O=P.filter(p=>!p.me&&p.s);if(!me?.s||!O.length)return '';
+  const M=[...(meta().noTime?[]:[[t('sWeek'),'week',fmt],[t('sMonth'),'month',fmt],[t('sYear'),'year',fmt]]),[L3('Prečítané z Biblie','Přečteno z Bible','Read from the Bible'),'bible',pctText]];
+  const other=O.length>1?L3('Priemer','Průměr','Average'):esc(O[0].name);
+  return `<section class="card gcard"><h3>${O.length>1?L3('Ty a priemer ostatných','Ty a průměr ostatních','You and the average of others'):L3('Ty a','Ty a','You and')+' '+other}</h3><div class="gvs">${M.map(([l,k,f])=>{
+    const a=+me.s[k]||0,b=sum(O,p=>+p.s[k]||0)/O.length,mx=Math.max(a,b)||1,df=Math.abs(a-b),same=f(a)===f(b);
+    return `<div><div class="row between"><b>${l}</b><span class="small mut">${same?L3('rovnako','stejně','the same'):(a>b?'+ ':'− ')+f(df)}</span></div><div class="gvb"><span>${L3('Ty','Ty','You')}</span><div><i style="width:${a/mx*100}%"></i></div><b>${f(a)}</b><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${other}</span><div><i class="oth" style="width:${b/mx*100}%"></i></div><b>${f(b)}</b></div></div>`}).join('')}</div></section>`;
+}
+/* všetky čísla pokope, hviezdička patrí najvyššiemu v stĺpci */
+function gTable(P){
+  const C=[...(meta().noTime?[]:[[t('sWeek'),p=>p.s?.week,fmt],[t('sMonth'),p=>p.s?.month,fmt],[t('sYear'),p=>p.s?.year,fmt]]),...(meta().streaks===false?[]:[[L3('Séria','Série','Streak'),p=>p.me?gStreak(p):p.s?.streak,v=>v]]),[L3('Biblia','Bible','Bible'),p=>p.s?.bible,pctText],[t('otAb'),p=>p.s?.ot,pctText],[t('ntAb'),p=>p.s?.nt,pctText],[L3('Prečítaná','Přečtena','Times read'),p=>p.s?.rounds,v=>v+'×']];
+  const top=C.map(([,g])=>Math.max(0,...P.map(p=>+g(p)||0)));
+  return `<section class="card gcard"><h3>${L3('Všetko v tabuľke','Vše v tabulce','Everything in a table')}</h3><div class="gtabw" tabindex="0" role="region" aria-label="${L3('Tabuľka členov','Tabulka členů','Members table')}"><table><thead><tr><th scope="col">${L3('Meno','Jméno','Name')}</th>${C.map(c=>`<th scope="col">${c[0]}</th>`).join('')}</tr></thead><tbody>${P.map(p=>`<tr><th scope="row">${esc(p.name)}</th>${C.map(([,g,f],i)=>{const v=g(p);return `<td class="${P.length>1&&v&&+v===top[i]?'top':''}">${v==null?'—':f(v)}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></section>`;
+}
 function gCompare(gid,gv,P){
   const noT=meta().noTime,cov=p=>gv.since?(p.me?sinceCover(gv.since).bible:p.s?.covs?.[gid]?.since===gv.since?p.s.covs[gid].cov.bible:null):null;
-  const M=[...(noT?[]:[['week',L3('Týždeň','Týden','Week'),p=>p.s?.week,fmt],['month',L3('Mesiac','Měsíc','Month'),p=>p.s?.month,fmt],['year',L3('Rok','Rok','Year'),p=>p.s?.year,fmt]]),['bible',L3('Biblia','Bible','Bible'),p=>p.s?.bible,pctText,100],['ot',t('otAb'),p=>p.s?.ot,pctText,100],['nt',t('ntAb'),p=>p.s?.nt,pctText,100],['since',L3('Od dátumu','Od data','Since a date'),cov,pctText,100],['manna',L3('Manna','Manna','Manna'),p=>p.sr?gsNum(p.sr.manna):null,v=>v+' g'],['korab','Plný koráb',p=>p.sr?gsNum(p.sr.korab):null,v=>v+' b']];
+  const M=[...(noT?[]:[['week',L3('Týždeň','Týden','Week'),p=>p.s?.week,fmt],['month',L3('Mesiac','Měsíc','Month'),p=>p.s?.month,fmt],['year',L3('Rok','Rok','Year'),p=>p.s?.year,fmt]]),['bible',L3('Biblia','Bible','Bible'),p=>p.s?.bible,pctText,100],['ot',t('otAb'),p=>p.s?.ot,pctText,100],['nt',t('ntAb'),p=>p.s?.nt,pctText,100],['since',L3('Od dátumu','Od data','Since a date'),cov,pctText,100]];
   const k=M.some(m=>m[0]===ui.gcmp)?ui.gcmp:M[0][0],[,,get,f,top]=M.find(m=>m[0]===k);
   const R=P.map(p=>({p,v:get(p)})).sort((a,b)=>(b.v??-1)-(a.v??-1)),mx=top?Math.max(...R.map(r=>r.v||0),.0001):Math.max(1,...R.map(r=>r.v||0));
-  return `<section class="card"><div class="chips gmet">${M.map(m=>`<button class="${m[0]===k?'on':''}" data-x="gcmp" data-v="${m[0]}" aria-pressed="${m[0]===k}">${m[1]}</button>`).join('')}</div>
+  return gVersus(P)+`<section class="card gcard"><h3 style="margin-bottom:12px">${L3('Poradie','Pořadí','Ranking')}</h3><div class="chips gmet">${M.map(m=>`<button class="${m[0]===k?'on':''}" data-x="gcmp" data-v="${m[0]}" aria-pressed="${m[0]===k}">${m[1]}</button>`).join('')}</div>
   ${k==='since'?`<div style="margin-top:10px"><label for="gsince-${gid}">Prečítané z Biblie od dátumu (platí pre celú skupinu)</label><input id="gsince-${gid}" data-gid="${gid}" type="date" max="${day()}" value="${esc(gv.since||'')}">${gv.since?`<button class="small" style="margin-top:8px" data-a="gsinceclear" data-gid="${gid}">${t('grpClearDate')}</button>`:''}</div>`:''}
-  ${k==='since'&&!gv.since?`<p class="mut gempty">${t('grpPickDate')}</p>`:`<div class="grank">${R.map(({p,v},i)=>`<div class="grow1"><span class="gpos">${v?i+1:'·'}</span>${gAva({...p,min:0},38)}<div class="grow" style="min-width:0"><div class="row between"><b class="gmn2">${esc(p.name)}${p.me?` <span class="tag">${t('grpYou')}</span>`:''}</b><b class="gval">${v==null?'—':f(v)}</b></div><i class="gline"><em style="width:${v?Math.max(3,v/mx*100):0}%;background:${p.col}"></em></i></div></div>`).join('')}</div>`}</section>`;
+  ${k==='since'&&!gv.since?`<p class="mut gempty">${t('grpPickDate')}</p>`:`<div class="grank">${R.map(({p,v},i)=>`<div class="grow1"><span class="gpos">${v?i+1:'·'}</span>${gAva({...p,min:0},38)}<div class="grow" style="min-width:0"><div class="row between"><b class="gmn2">${esc(p.name)}${p.me?` <span class="tag">${t('grpYou')}</span>`:''}</b><b class="gval">${v==null?'—':f(v)}</b></div><i class="gline"><em style="width:${v?Math.max(3,v/mx*100):0}%;background:${p.col}"></em></i></div></div>`).join('')}</div>`}</section>`+gTable(P);
 }
 function groupBody(gid,ids){
   const gv=ui.gvs?.[gid];
@@ -362,11 +407,11 @@ function groupBody(gid,ids){
   const hasPlan=planOf(gid).items?.length;
   return gHead(gid,gv,P,ids)+`<div class="gtabs" role="tablist">${tabs.map(([k,i,l,n])=>`<button role="tab" class="${tab===k?'on':''}" data-x="gtab" data-v="${k}" aria-selected="${tab===k}">${ic(i)}<span>${l}</span>${n?`<em>${n}</em>`:''}</button>`).join('')}</div>`
     +(tab==='pray'?gPosts(gid,P,pr,'pray'):tab==='dash'?gPosts(gid,P,da,'dash'):tab==='cmp'?gCompare(gid,gv,P)
-    :`${hasPlan?groupPlanBox(gid,gv):`<button class="card tap gplan" data-a="gpnew" data-g="${gid}" data-gid="${gid}">${acc('b')}<span class="grow"><b>Spoločný plán čítania</b><br><span class="mut small">Čítajte v skupine rovnaké kapitoly.</span></span>${ic('plus')}</button>`}<div class="gmems">${P.map(p=>gMember(p,gid)).join('')}</div><button class="gleave" data-a="gleave" data-gid="${gid}">${t('grpLeave')}</button>`);
+    :`${hasPlan?groupPlanBox(gid,gv):`<button class="card tap gplan" data-a="gpnew" data-g="${gid}" data-gid="${gid}">${acc('b')}<span class="grow"><b>Spoločný plán čítania</b><br><span class="mut small">Čítajte v skupine rovnaké kapitoly.</span></span>${ic('plus')}</button>`}${gWeek(P)}<div class="gmems">${P.map(p=>gMember(p,gid)).join('')}</div><button class="gleave" data-a="gleave" data-gid="${gid}">${t('grpLeave')}</button>`);
 }
 
 /* ---------- AI: cez čí kľúč to práve ide ---------- */
-const aiStatus=()=>`<div class="card" style="margin-bottom:10px"><b>${btGeminiKey()?'AI ide cez tvoj vlastný kľúč':btAiShared?'AI ide cez spoločný kľúč aplikácie':'AI zatiaľ nemá kľúč'}</b><p class="mut small" style="margin:6px 0 0">${btGeminiKey()?'Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.':btAiShared?'Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.':'Vlož si nižšie vlastný kľúč.'}</p></div>`;
+const aiStatus=()=>`<div class="card" style="margin-bottom:10px"><b>${btGeminiKey()?'AI ide cez tvoj vlastný kľúč':btAiShared?'AI ide cez spoločný kľúč aplikácie':'AI zatiaľ nemá kľúč'}</b><p class="mut small" style="margin:6px 0 0">${btGeminiKey()?'Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.':btAiShared?'Biblický text alebo otázka idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.':'Vlož si nižšie vlastný kľúč.'}</p></div>`;
 
 /* ---------- spotreba spoločnej AI: vidí ju len správca (server ostatným vráti null) ---------- */
 let aiUse=null;
@@ -422,6 +467,7 @@ document.addEventListener('click',async e=>{
   else if(a==='aiopen'){ui.view='set';ui.sec='aiuse';render();aiUseLoad()}
   else if(a==='aialert'){if(lsGet('bt-ai-alert')){await aiAlertOff();render()}else await aiAlertOn()}
   else if(a==='gtab'){ui.gtab=v;render()}
+  else if(a==='gcol'){const c=b.parentNode;c.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');c.nextElementSibling.querySelector('.gtip').textContent=v}
   else if(a==='gmore'){ui.gmOpen={...(ui.gmOpen||{}),[v]:!ui.gmOpen?.[v]};render()}
   else if(a==='gcmp'){ui.gcmp=v;render()}
 });
@@ -459,7 +505,7 @@ const XL_NEW={"Pripomienka teraz príde, len keď je appka otvorená. Spojenie s
 "AI ide cez spoločný kľúč aplikácie":["AI jde přes společný klíč aplikace","AI uses the app's shared key"],
 "AI zatiaľ nemá kľúč":["AI zatím nemá klíč","AI has no key yet"],
 "Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.":["Společný klíč se nepoužívá. Když svůj klíč odstraníš, použije se společný, pokud je zapnutý.","The shared key is not used. If you remove yours, the shared one is used when it is on."],
-"Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.":["Biblický text, otázka nebo tvoje odpověď ve hře jdou přes server do Google Gemini. Správce aplikace vidí tvoje jméno a počet otázek, ne jejich obsah. Pokud si níže vložíš vlastní klíč, použije se ten tvůj a správce nevidí nic.","Bible text, the question or your answer in a game go through the server to Google Gemini. The app's administrator sees your name and the number of requests, not their content. If you add your own key below, yours is used and the administrator sees nothing."],
+"Biblický text alebo otázka idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.":["Biblický text nebo otázka jdou přes server do Google Gemini. Správce aplikace vidí tvoje jméno a počet otázek, ne jejich obsah. Pokud si níže vložíš vlastní klíč, použije se ten tvůj a správce nevidí nic.","Bible text or your question goes through the server to Google Gemini. The app's administrator sees your name and the number of requests, not their content. If you add your own key below, yours is used and the administrator sees nothing."],
 "Vlož si nižšie vlastný kľúč.":["Vlož si níže vlastní klíč.","Add your own key below."],
 "Séria sa prerušila":["Série se přerušila","Your streak was broken"],
 "Bola dlhá":["Trvala","It lasted"],
@@ -534,5 +580,4 @@ const XL_NEW={"Pripomienka teraz príde, len keď je appka otvorená. Spojenie s
 "Na nástenke zatiaľ nič nie je.":["Na nástěnce zatím nic není.","Nothing on the board yet."],
 "Prečítané z Biblie od dátumu (platí pre celú skupinu)":["Přečteno z Bible od data (platí pro celou skupinu)","Read from the Bible since a date (for the whole group)"],
 "Spoločný plán čítania":["Společný plán čtení","Shared reading plan"],
-"Čítajte v skupine rovnaké kapitoly.":["Čtěte ve skupině stejné kapitoly.","Read the same chapters as a group."],
-"Plný koráb":["Plná archa","Full ark"]};
+"Čítajte v skupine rovnaké kapitoly.":["Čtěte ve skupině stejné kapitoly.","Read the same chapters as a group."]};
