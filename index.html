@@ -232,12 +232,12 @@ html.premium.look-sunset .fab:not(.prem),html.look-sunset .fab.prem{background:l
   var r=document.documentElement,ua=navigator.userAgent||'';
   var ipad=/iPad/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   var phone=/iPhone|iPod/.test(ua)||(/Android/.test(ua)&&/Mobile/.test(ua));
-  /* a wide window on a computer uses the iPad layout (class ipad) plus the desk refinements */
-  var desk=function(){return !ipad&&!phone&&!/Android/.test(ua)&&(window.innerWidth||r.clientWidth)>=900};
-  var wide=desk();
-  r.classList.toggle('ipad',ipad||wide);r.classList.toggle('desk',wide);
+  /* on a computer from 700 px: the iPad layout (verse of the day between the percentage and the ring) plus the desk refinements */
+  var level=function(){if(ipad||phone||/Android/.test(ua))return 0;var w=window.innerWidth||r.clientWidth;return w>=700?1:0};
+  var lv=level(),apply=function(){r.classList.toggle('ipad',ipad||lv>0);r.classList.toggle('desk',lv>0)};
+  apply();
   r.setAttribute('data-dev',ipad?'ipad':phone?'iphone':'other');
-  window.addEventListener('resize',function(){var d=desk();if(d===wide)return;wide=d;r.classList.toggle('ipad',ipad||d);r.classList.toggle('desk',d);if(window.deskRender)window.deskRender()});
+  window.addEventListener('resize',function(){var n=level();if(n===lv)return;lv=n;apply();if(window.deskRender)window.deskRender()});
   var vw=Math.round(window.innerWidth||document.documentElement.clientWidth),vh=Math.round(window.innerHeight||0);
   r.style.setProperty('--dev-w',vw+'px');
   r.style.setProperty('--dev-h',vh+'px');
@@ -5971,12 +5971,16 @@ html.ipad .sgi>.sg,html.ipad .sgi>.statcal{flex:1}
 .sgrz{width:36px!important;height:36px!important}
 </style>
 <style id="desk">
-/* computers with a window at least 900 px wide; phones and iPads never get the desk class */
+/* computers with a window at least 700 px wide; phones and iPads never get the desk class */
 html.desk main{max-width:1280px}
 html.desk nav div{max-width:1100px}
 html.desk body[data-view="set"] main,html.desk body[data-view="notes"] main,html.desk body[data-view="books"] main,html.desk body[data-view="groups"] main{max-width:960px}
 html.desk body[data-view="mis"] main{max-width:760px}
 html.desk #view [data-a]:not(:disabled){cursor:pointer}
+html.desk:not(.notime) .hero:has(>.herob):has(>.verse-img){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,44%) minmax(0,1fr);align-items:center;gap:0}
+html.desk:not(.notime) .hero>.herob{justify-self:start}
+html.desk:not(.notime) .hero>.verse-img{width:100%;max-width:none}
+html.desk:not(.notime) .hero>.ringb{justify-self:end}
 html.desk #view .cwmap{height:110px!important;max-width:374px;margin-left:auto}
 /* statistics: compact calendar on the left, the summary beside it, everything else in columns below */
 html.desk #view:has(>.statgrid){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}
@@ -5996,6 +6000,9 @@ html.desk .statcols>.sg-ot{grid-column:span 4!important;order:5}
 html.desk .statcols>.sg-pray{grid-column:span 8!important;order:5}
 html.desk .statcols>.sg-mem{grid-column:1/-1!important;order:6}
 html.desk .statcols>.sg-fav{display:none!important}
+@media (max-width:959px){html.desk .statgrid>.statcal{grid-column:1/span 5!important}html.desk .statfull>.card,html.desk .statfull>.dcmp-full,html.desk .statcols>.sg-top{grid-column:6/-1!important}html.desk .hero .bigpct{font-size:56px!important}html.desk .statfull .num{font-size:28px!important}}
+/* a narrow computer window keeps the one-column layout, but the calendar never fills the screen */
+@media (min-width:460px){html[data-dev="other"]:not(.ipad) .statcal .cal{max-width:400px;margin-left:auto;margin-right:auto}}
 html.desk.notime .statcols>.sg-top,html.desk #view:not(:has(.statcal)) .sg-top{grid-column:1/-1!important}
 html.desk.notime .statcols>.sg-ot{order:4}
 </style>
