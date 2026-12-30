@@ -2993,7 +2993,7 @@ function rohPickNums(txt){
 }
 /* closing the reader saves the time of the chapter it shows */
 sheet.addEventListener('close',()=>{if(!sheet.open)timerBack()});
-sheet.addEventListener('close',()=>{ttsStop();micStop();shSeq++});
+sheet.addEventListener('close',()=>{if(sheet.open)return;ttsStop();micStop();shSeq++});
 sheet.addEventListener('close',()=>{ui.gChs=[];ui.chSaved=[];ui.chPend=[];ui.chOpen=false;ui.rMulti=false;ui.gMulti=false;ui.rRng='';ui.gRng='';clearInterval(rohTick);sheet.classList.remove('rfull');ui.rBar=false;ui.rSel=[];ui.rW=[];ui.rAsk=false;ui.rPick=null;if(ui.rT){const T=ui.rT;ui.rT=null;if(!T.main)rohFlush(T,false)}});
 sheet.addEventListener('pointerdown',e=>{const p=e.target.closest?.('[data-pane]');if(!p||!ui.rSplit)return;const s=p.dataset.pane;if(s!==(ui.rAct||'L')){ui.rAct=s;ui.rSel=[];ui.rW=[];ui.rLast=null;ui.rBar=false}});
 
