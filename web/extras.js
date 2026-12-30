@@ -330,15 +330,15 @@ const gVal=(n,u)=>u?L3(`${n} kap.`,`${n} kap.`,`${n} ch.`):fmt(n*60);
 const gWd=d=>parse(d).toLocaleDateString(['sk','cs','en'][li()],{weekday:'short'}).replace('.','');
 const gFlame=n=>n>1?`<span class="gflame small" title="${L3('Dní po sebe','Dní v řadě','Days in a row')}">${ic('flame')}${n}</span>`:'';
 const gStreak=p=>p.me?streaks().cur:+p.s?.streak||0;
-/* celá skupina za 7 dní: kto čítal v ktorý deň a koľko */
+/* celá skupina za týždeň od pondelka do nedele: kto čítal v ktorý deň a koľko */
 function gWeek(P){
-  const u=gUnit(),D=[...Array(7)].map((_,i)=>day(i-6)),M=P.map(p=>({p,d:gDays(p)})),has=M.filter(m=>m.d);if(!has.length)return '';
+  const u=gUnit(),back=ui.gwk?7:0,mon=-((parse(day()).getDay()+6)%7)-back,D=[...Array(7)].map((_,i)=>day(mon+i)),M=P.map(p=>({p,d:gDays(p)})),has=M.filter(m=>m.d);if(!has.length)return '';
   const sumD=D.map(d=>sum(has,m=>gAt(m.d,d)[u])),tot=k=>sum(has,m=>sum(D,d=>gAt(m.d,d)[k])),mx=Math.max(1,...has.flatMap(m=>D.map(d=>gAt(m.d,d)[u]))),bi=sumD.indexOf(Math.max(...sumD));
-  const cell=n=>`<td${n?` style="--q:${Math.round(14+n/mx*42)}%"`:' class="z"'}>${n||'·'}</td>`;
-  return `<section class="card gcard"><h3>${L3('Posledných 7 dní','Posledních 7 dní','Last 7 days')}</h3>
+  const cell=(n,d)=>`<td${n?` style="--q:${Math.round(14+n/mx*42)}%"`:` class="z${d>day()?' fut':''}"`}>${n||(d>day()?'':'·')}</td>`;
+  return `<section class="card gcard"><div class="gwk"><h3>${back?L3('Minulý týždeň','Minulý týden','Last week'):L3('Tento týždeň','Tento týden','This week')}</h3><button data-x="gwk">${back?L3('Tento týždeň','Tento týden','This week'):L3('Minulý týždeň','Minulý týden','Last week')}</button></div>
   <div class="gtiles">${u?`<div class="gtile"><b>${sumD.filter(Boolean).length} / 7</b><span>${L3('dní s čítaním','dní se čtením','days with reading')}</span></div>`:`<div class="gtile"><b>${fmt(tot(0)*60)}</b><span>${L3('čítali ste spolu','četli jste spolu','read together')}</span></div>`}<div class="gtile"><b>${tot(1)}</b><span>${L3('kapitol spolu','kapitol spolu','chapters together')}</span></div><div class="gtile"><b>${sumD[bi]?gWd(D[bi]):'—'}</b><span>${L3('najsilnejší deň','nejsilnější den','strongest day')}</span></div></div>
   <table class="gheat"><thead><tr><th></th>${D.map(d=>`<th scope="col" class="${d===day()?'now':''}">${gWd(d)}</th>`).join('')}</tr></thead>
-  <tbody>${M.map(({p,d})=>`<tr><th scope="row">${esc(p.name)}</th>${d?D.map(x=>cell(gAt(d,x)[u])).join(''):`<td class="no" colspan="7">${L3('Ukáže sa po otvorení novej verzie.','Ukáže se po otevření nové verze.','Shows after opening the new version.')}</td>`}</tr>`).join('')}</tbody>
+  <tbody>${M.map(({p,d})=>`<tr><th scope="row">${esc(p.name)}</th>${d?D.map(x=>cell(gAt(d,x)[u],x)).join(''):`<td class="no" colspan="7">${L3('Ukáže sa po otvorení novej verzie.','Ukáže se po otevření nové verze.','Shows after opening the new version.')}</td>`}</tr>`).join('')}</tbody>
   ${has.length>1?`<tfoot><tr><th scope="row">${L3('Spolu','Spolu','Total')}</th>${sumD.map(n=>`<td>${n||'·'}</td>`).join('')}</tr></tfoot>`:''}</table><p class="mut small" style="margin:6px 0 0">${u?L3('Čísla sú kapitoly za deň.','Čísla jsou kapitoly za den.','Numbers are chapters per day.'):L3('Čísla sú minúty za deň.','Čísla jsou minuty za den.','Numbers are minutes per day.')}</p></section>`;
 }
 /* stĺpce jedného človeka za 14 dní; ťuknutie na deň ukáže presné číslo */
@@ -467,6 +467,7 @@ document.addEventListener('click',async e=>{
   else if(a==='aiopen'){ui.view='set';ui.sec='aiuse';render();aiUseLoad()}
   else if(a==='aialert'){if(lsGet('bt-ai-alert')){await aiAlertOff();render()}else await aiAlertOn()}
   else if(a==='gtab'){ui.gtab=v;render()}
+  else if(a==='gwk'){ui.gwk=!ui.gwk;render()}
   else if(a==='gcol'){const c=b.parentNode;c.querySelectorAll('.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');c.nextElementSibling.querySelector('.gtip').textContent=v}
   else if(a==='gmore'){ui.gmOpen={...(ui.gmOpen||{}),[v]:!ui.gmOpen?.[v]};render()}
   else if(a==='gcmp'){ui.gcmp=v;render()}
