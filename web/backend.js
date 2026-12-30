@@ -56,6 +56,27 @@ const btAdds=id=>id==='reads'||String(id).startsWith('log_');
 
 /* ---------- AI: Gemini s vlastným kľúčom používateľa ---------- */
 const btGeminiKey=()=>{try{return localStorage.getItem('bt-gemini-key')||''}catch(e){return ''}};
+/* spoločný kľúč na serveri (funkcia gemini): pre ľudí bez vlastného kľúča, s denným limitom; kľúč do prehliadača nikdy nepríde */
+const BT_AI_FN=()=>SB_CFG.url+'/functions/v1/gemini';
+let btAiShared=false;
+const btAiCheck=()=>fetch(BT_AI_FN()).then(r=>r.ok?r.json():{}).then(d=>{btAiShared=d.on===true}).catch(()=>{btAiShared=false});
+/* AI je k dispozícii: vlastný kľúč má vždy prednosť pred spoločným */
+const btAiReady=()=>!!btGeminiKey()||btAiShared;
+const BT_AI_MSG={
+  limit_person:['Dnešný limit spoločnej AI pre jedného človeka je vyčerpaný. Skús to zajtra alebo si v Nastaveniach vlož vlastný kľúč.','Dnešní limit společné AI pro jednoho člověka je vyčerpaný. Zkus to zítra nebo si v Nastavení vlož vlastní klíč.','Your daily limit of the shared AI is used up. Try tomorrow or add your own key in Settings.'],
+  limit_total:['Spoločná AI má na dnes vyčerpaný limit. Skús to zajtra alebo si v Nastaveniach vlož vlastný kľúč.','Společná AI má na dnešek vyčerpaný limit. Zkus to zítra nebo si v Nastavení vlož vlastní klíč.','The shared AI has reached its limit for today. Try tomorrow or add your own key in Settings.'],
+  other:['Spoločná AI teraz neodpovedá. Skús to o chvíľu.','Společná AI teď neodpovídá. Zkus to za chvíli.','The shared AI is not answering right now. Try again shortly.']};
+async function btSharedGemini(text){
+  const fail=(code,to)=>{const m=BT_AI_MSG[code]||BT_AI_MSG.other,i=typeof li==='function'?li():0;try{toast(m[i])}catch(e){}throw Object.assign(new Error(m[0]),{code:to||'server_error'})};
+  let r,d={};
+  try{
+    const ses=window.SB?(await window.SB.auth.getSession()).data.session:null;
+    r=await fetch(BT_AI_FN(),{method:'POST',headers:{'Content-Type':'application/json',...(ses?{Authorization:'Bearer '+ses.access_token}:{})},body:JSON.stringify({prompt:text})});
+    d=await r.json();
+  }catch(e){return fail('other','network_error')}
+  if(!r.ok){if(d.code==='off')btAiShared=false;return fail(d.code,/^limit_|rate_/.test(d.code||'')?'rate_limited':'server_error')}
+  try{return JSON.parse(String(d.text).replace(/^\s*\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}\s*$/,''))}catch(e){return fail('other','invalid_json')}
+}
 function btGeminiAdapter(){
   const responseCache=new Map();
   return {async limits(){return{webSearch:false}},async json(prompt,opts={}){
@@ -63,7 +84,13 @@ function btGeminiAdapter(){
     const cacheKey=text;
     if(opts&&opts.cache&&responseCache.has(cacheKey))return responseCache.get(cacheKey);
     const key=btGeminiKey();
-    if(!key)throw Object.assign(new Error('Chýba Gemini API kľúč.'),{code:'not_granted'});
+    if(!key){
+      if(!btAiShared)await btAiCheck();
+      if(!btAiShared)throw Object.assign(new Error('Chýba Gemini API kľúč.'),{code:'not_granted'});
+      const result=await btSharedGemini(text);
+      if(opts&&opts.cache)responseCache.set(cacheKey,result);
+      return result;
+    }
     const models=['gemini-3.5-flash-lite','gemini-3.8-flash'];
     let lastError=null,lastCode='api_error';
     for(const model of models){
@@ -257,6 +284,7 @@ async function sbConnect(){
 window.sbSignOut=async function(){
   if(lsGet('bt-pending',[]).length&&!window.confirm('Niektoré zmeny ešte nie sú odoslané a odhlásením sa stratia. Odhlásiť sa?'))return;
   window.__sbOut=true;
+  try{await remForget()}catch(e){}
   try{await window.SB.auth.signOut({scope:'local'})}catch(e){}
   lsDel('bt-cache','bt-cache-uid','bt-pending','bt-base','bt-user','bt-local');
   location.reload();

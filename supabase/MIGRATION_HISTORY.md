@@ -32,6 +32,13 @@ from the recorded applied statements; they were not reconstructed from memory.
 
 - `migrations/20261230193000_add_group_dashboard.sql` adds `groups.dash` (shared group
   dashboard posts). It is additive and waits for the owner's approval.
+- `migrations/20261230220000_add_reading_reminders.sql` with the function
+  `functions/reading-reminder` (reminder with the app closed). Before applying: set the function
+  secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `REMINDER_SECRET`, and store the same
+  `REMINDER_SECRET` value in Vault as `reading_reminder_secret`. Deploy with `verify_jwt = false`.
+- `migrations/20261230221000_add_ai_usage.sql` with the function `functions/gemini` (shared Gemini
+  key). The owner adds the secret `GEMINI_API_KEY`; optional limits per day: `AI_DAILY_PERSON`
+  (default 30) and `AI_DAILY_TOTAL` (default 300). Deploy with `verify_jwt = false`.
 
 ## LifeOS migrations intentionally left alone
 
