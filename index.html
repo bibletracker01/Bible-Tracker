@@ -5987,13 +5987,16 @@ html.desk .cweek{margin:20px 0!important}
 html.desk .cweek>.row{gap:20px!important;align-items:stretch!important}
 html.desk .cweek .bk{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:130px}
 html.desk .cweek .cwrank{margin-top:4px}
-html.desk .cwinfo{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:center;font-size:14px;line-height:1.5}
+/* order: name, map, prayer points, summary */
+html.desk .cwinfo{order:3}html.desk .cwmap{order:2}html.desk .cwinfo>div:first-child{order:2}
+html.desk .cwinfo{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px;align-items:center;font-size:14px;line-height:1.5}
 html.desk .cwinfo b{color:var(--acc)}
 html.desk .cwinfo svg{width:16px;height:16px}
 html.desk .cwinfo [style*="margin-top:8px"]{margin-top:3px!important}
 html.desk #view .cwmap{flex:none!important;width:300px;height:auto!important;min-height:124px!important}
 html.desk .cweek :is(.cwpray,.cwopen){display:none!important}
-@media (max-width:1099px){html.desk .cwinfo{grid-template-columns:minmax(0,1fr)}html.desk .cwinfo>div:first-child{display:none}html.desk #view .cwmap{width:240px}}
+@media (max-width:1099px){html.desk #view .cwmap{width:220px}}
+@media (max-width:959px){html.desk .cwinfo{grid-template-columns:minmax(0,1fr)}html.desk .cwinfo>div:first-child{display:none}}
 /* statistics: compact calendar on the left, the summary beside it, everything else in columns below */
 html.desk #view:has(>.statgrid){display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:10px;align-items:stretch}
 html.desk #view>.statfull,html.desk #view>.statgrid,html.desk #view>.statgrid>.statcols{display:contents!important}
