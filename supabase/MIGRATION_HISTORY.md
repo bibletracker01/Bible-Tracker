@@ -28,6 +28,11 @@ from the recorded applied statements; they were not reconstructed from memory.
 | 20261227183918 | tighten_bible_tracker_api_privileges | `migrations/20261227183918_tighten_bible_tracker_api_privileges.sql` |
 | 20261227185115 | normalize_existing_bible_translation_data | `migrations/20261227185115_normalize_existing_bible_translation_data.sql` |
 
+## Prepared, not applied to production
+
+- `migrations/20261230193000_add_group_dashboard.sql` adds `groups.dash` (shared group
+  dashboard posts). It is additive and waits for the owner's approval.
+
 ## LifeOS migrations intentionally left alone
 
 The following four records remain in the production Supabase history but are not copied,
