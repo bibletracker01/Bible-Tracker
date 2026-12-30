@@ -29,8 +29,9 @@ from the recorded applied statements; they were not reconstructed from memory.
 | 20261227185115 | normalize_existing_bible_translation_data | `migrations/20261227185115_normalize_existing_bible_translation_data.sql` |
 | 20261230213710 | add_reading_reminders | `migrations/20261230213710_add_reading_reminders.sql` |
 | 20261230213837 | add_ai_usage | `migrations/20261230213837_add_ai_usage.sql` |
+| 20261230214105 | fix_due_reading_reminders_access | `migrations/20261230214105_fix_due_reading_reminders_access.sql` |
 
-The last two were applied on 2026-12-30 with the owner's approval, together with the edge functions
+The last three were applied on 2026-12-30 with the owner's approval, together with the edge functions
 `reading-reminder` and `gemini` (both `verify_jwt = false`, they check their callers themselves):
 
 - Reminder with the app closed: the pg_cron job `reading-reminder` runs every 5 minutes. Its shared
@@ -58,7 +59,7 @@ No LifeOS schema, table, function, edge function or migration was modified.
 
 ## Current status and safe use
 
-- Production reports 22 migration records; all 18 non-LifeOS SQL migration files are tracked here.
+- Production reports 23 migration records; all 19 non-LifeOS SQL migration files are tracked here.
 - The security migration `20261227183918` has already been applied to production.
 - `20261227185115` copied the existing 8 translation payloads into the normalized book table (66 rows per translation) and finalized each record. It preserved the original JSON books arrays byte-for-byte at the JSON value level (verified with MD5 hashes).
 - These files are a historical mirror. Do not execute old migrations against the already
