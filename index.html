@@ -1028,20 +1028,6 @@ const genOn=()=>false; /* on by default; the Settings switch turns it off and on
 /* AI usage: every call the page makes is counted; the numbers are kept in the synced settings (meta), so each device shows the same */
 const aiSt=()=>({calls:0,limit:0,last:'',...(docs.meta?.ai||{})});
 const AI_FREE=['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','invalid_request','prompt_too_large','transform_error','queue_overflow','cancelled','images_unavailable','tools_unavailable','image_rejected'];
-/* žiara po okraji celej obrazovky, kým AI niečo tvorí (overovanie odpovedí v hrách má vlastnú animáciu, tam je quiet) */
-let glowN=0,glowAt=0,glowT=null;
-const glowEl=()=>{let e=document.getElementById('aiglow');if(!e){e=document.createElement('div');e.id='aiglow';e.setAttribute('aria-hidden','true');e.innerHTML='<i></i><i></i>';if('popover' in e)e.popover='manual';document.body.append(e)}return e};
-/* okná (dialog) sa kreslia nad stránkou; žiara sa preto vždy vyzdvihne nad naposledy otvorené okno */
-const glowTop=e=>{if(e.showPopover)try{if(e.matches(':popover-open'))e.hidePopover();e.showPopover()}catch(x){}};
-function glowUp(){const e=glowEl();clearTimeout(glowT);e.classList.toggle('still',meta().anim===false);if(!e.classList.contains('on')){glowAt=Date.now();glowTop(e);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(glowN)e.classList.add('on')}))}}
-function glowDown(){if(glowN)return;const e=glowEl();clearTimeout(glowT);glowT=setTimeout(()=>{if(glowN)return;e.classList.remove('on');glowT=setTimeout(()=>{if(!glowN&&e.hidePopover)try{e.hidePopover()}catch(x){}},600)},Math.max(0,900-(Date.now()-glowAt)))}
-function aiGlow(p){
-  let on=false,over=false;
-  const end=()=>{if(over)return;over=true;clearTimeout(a);clearTimeout(b);if(on){glowN--;glowDown()}};
-  const a=setTimeout(()=>{on=true;glowN++;glowUp()},120),b=setTimeout(end,90000);
-  p.then(end,end);
-}
-{const sm=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){sm.call(this);if(glowN)glowTop(glowEl())}}
 function aiMeter(s){
   if(!s||s.__m)return s;
   const len=x=>typeof x==='string'?x.length:(JSON.stringify(x??'')||'').length;
@@ -1053,7 +1039,7 @@ function aiMeter(s){
     }catch(e){}
   };
   const f=(input,opts)=>{const p=s(input,opts);p.then(r=>rec(input,r?.text||'',null),e=>rec(input,e?.text||'',e));return p};
-  if(s.json)f.json=(input,opts)=>{const p=s.json(input,opts);if(!opts?.quiet&&btGeminiKey())aiGlow(p);p.then(r=>rec(input,JSON.stringify(r)||'',null),e=>rec(input,e?.text||'',e));return p};
+  if(s.json)f.json=(input,opts)=>{const p=s.json(input,opts);p.then(r=>rec(input,JSON.stringify(r)||'',null),e=>rec(input,e?.text||'',e));return p};
   f.limits=(...a)=>s.limits(...a);
   f.__m=1;return f;
 }
@@ -1290,7 +1276,7 @@ function devoTopHTML(x){
   const q=dv&&dv.qs.length?`<b>${t('question')}</b>${dv.qs.map(z=>`<p>${esc(z)}</p>`).join('')}`:'';
   const ap=dv&&dv.a.length?`<b>${t('apps')}</b><ol style="padding-left:20px;margin:8px 0">${dv.a.map(z=>`<li style="margin-bottom:8px">${esc(z)}</li>`).join('')}</ol>`:'';
   const dvc=dv?`<div class="card" style="margin-bottom:10px"><div class="sublab">${esc(dv.name)} · ${dv.ch}/${dv.n}</div>${q}${ap}</div>`:'';
-  const busy=ui.aiBusy&&p?`<p class="mut" role="status" style="display:flex;align-items:center;gap:10px"><span class="thinkdots" aria-hidden="true"><i></i><i></i><i></i></span>${({sk:'Generujem…',cs:'Generuji…',en:'Generating…'})[L]||'Generujem…'}</p>`:'';
+  const busy=ui.aiBusy&&p?`<div class="card aigl mut" role="status" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><span class="thinkdots" aria-hidden="true"><i></i><i></i><i></i></span>${({sk:'Generujem…',cs:'Generuji…',en:'Generating…'})[L]||'Generujem…'}</div>`:'';
   const btn=(!p&&sample&&meta().ai&&!list.length&&!ui.aiBusy)?`<button class="card" data-a="gen" aria-label="${t('gen')}" style="display:flex;justify-content:center;align-items:center;width:100%;min-height:56px;margin-bottom:10px;padding:16px;border-radius:22px;background:var(--card);color:var(--acc);font-size:20px;font-weight:700">${t('gen')}</button>`:'';
   return dvc+busy+btn;
 }
@@ -1318,7 +1304,9 @@ function todayCard(x){
   const quiet='background:none;font-size:13px;min-height:0;padding:6px 2px';
   let aiBlock='';
   if(m.ai&&list.length){
-    if(!have&&sample&&aiN().a+aiN().q>0)aiBlock=`<button class="card" data-a="gen" aria-label="${t('gen')}" ${off()} style="display:flex;justify-content:center;align-items:center;width:100%;min-height:56px;margin-top:10px;padding:16px;border-radius:22px;background:var(--card);color:var(--acc);font-size:20px;font-weight:700">${t('gen')}</button>`;
+    /* kým AI tvorí, na mieste tlačidla je žiariaci blok (s plánom zamyslení ho ukazuje devoTopHTML) */
+    if(ui.aiBusy&&!devoPlan())aiBlock=`<div class="card aigl" role="status" style="display:flex;justify-content:center;align-items:center;gap:12px;min-height:56px;margin-top:10px;padding:16px;color:var(--acc);font-size:18px;font-weight:700"><span class="thinkdots" aria-hidden="true"><i></i><i></i><i></i></span>${mini()?'':['Generujem…','Generuji…','Generating…'][li()]}</div>`;
+    else if(!have&&sample&&aiN().a+aiN().q>0)aiBlock=`<button class="card" data-a="gen" aria-label="${t('gen')}" ${off()} style="display:flex;justify-content:center;align-items:center;width:100%;min-height:56px;margin-top:10px;padding:16px;border-radius:22px;background:var(--card);color:var(--acc);font-size:20px;font-weight:700">${t('gen')}</button>`;
     else if(have&&have.hid)aiBlock=`<button class="card" data-a="aishow" aria-label="Q&amp;A" ${off()} style="display:flex;justify-content:center;align-items:center;width:100%;min-height:56px;margin-top:10px;padding:16px;border-radius:22px;background:var(--card);color:#fff;font-size:20px;font-weight:700">Q&amp;A</button>`;
     else{
       /* Hide sits on the regenerate row; if that row is not shown, it gets its own line */
@@ -1342,7 +1330,7 @@ async function seriesFor(d,lang){
 }
 async function generate(){
   const x=dayData(day());if(!sample||ui.aiBusy||!x.ch.length||aiN().a+aiN().q===0)return;
-  const lang=meta().lang,k=aiKey(x),again=!!x.ai,d=day();let SER=null;try{SER=await seriesFor(d,lang)}catch(e){SER=null}const what=refText(x.ch)+(SER?' ('+({sk:'téma série',cs:'téma série',en:'series topic'})[lang]+': '+SER.name+')':'');
+  const lang=meta().lang,k=aiKey(x),again=!!x.ai,d=day();ui.aiBusy=true;ui.ai='';render();let SER=null;try{SER=await seriesFor(d,lang)}catch(e){SER=null}const what=refText(x.ch)+(SER?' ('+({sk:'téma série',cs:'téma série',en:'series topic'})[lang]+': '+SER.name+')':'');
   const {a:NA,q:NQ}=aiN(),pl=(n,one,few,many)=>n===1?one:(n>=2&&n<=4?few:many);
   const sk=[NA?`${NA} ${pl(NA,'praktickú aplikáciu','praktické aplikácie','praktických aplikácií')} do bežného života`:'',NQ?`${NQ} ${pl(NQ,'osobnú otázku „na telo“','osobné otázky „na telo“','osobných otázok „na telo“')}`:''].filter(Boolean).reverse().join(' a ');
   const cs=[NA?`${NA} ${pl(NA,'praktickou aplikaci','praktické aplikace','praktických aplikací')} do běžného života`:'',NQ?`${NQ} ${pl(NQ,'osobní otázku „na tělo“','osobní otázky „na tělo“','osobních otázek „na tělo“')}`:''].filter(Boolean).reverse().join(' a ');
@@ -1944,7 +1932,7 @@ const sheet=$('#sheet');
 let nextNf=false,nextOs=false,nextOv=false,nextRd=false,nextBlank=false;
 /* the overlay card stays 5px above the highlight bar: its height is capped to the space left above that bar */
 function ovFit(){const o=[...sheet.querySelectorAll('div')].find(d=>d.style.position==='fixed'&&d.style.zIndex==='6');if(!o)return;const bar=document.querySelector('[data-rwid]');const vis=b=>b.offsetParent!==null||b.getClientRects().length>0;const hd=[...document.querySelectorAll('[data-a="rpick"],[data-a="rpickch"],[data-a="rplay"],[data-a="rstop"],[data-a="rset"]')].filter(vis);const pl=[...document.querySelectorAll('[data-a="rpick"],[data-a="rpickch"]')].filter(vis);const hb=hd.length?Math.max(...hd.map(b=>b.getBoundingClientRect().bottom)):0;const pb=pl.length?Math.max(...pl.map(b=>b.getBoundingClientRect().bottom)):hb;const top=hb+8;const G=Math.max(8,top-pb);const lim=(bar&&vis(bar)?bar.getBoundingClientRect().top:(window.visualViewport?.height||innerHeight))-G;o.style.boxSizing='border-box';o.style.top=top+'px';for(let i=0;i<3;i++){const r=o.getBoundingClientRect(),diff=lim-r.bottom;if(Math.abs(diff)<1||(!bar&&diff>0))break;o.style.maxHeight=Math.max(120,r.height+diff)+'px'}}
-function show(html){let ovOn=false;if(nextOv){ovOn=true;nextOv=false;const blank=nextBlank;nextBlank=false;const bg=ui.rSaved?ui.rSaved.html:'';html=`<div style="position:relative">${bg}<div style="position:fixed;inset:0;background:${blank?'rgba(0,0,0,.6)':'rgba(0,0,0,.5)'};z-index:1000"></div><div style="position:fixed;left:10px;right:10px;top:8vh;max-height:${(ui.rBar||rohVerses().length)?'calc(66vh)':'76vh'};overflow:auto;z-index:1001;background:var(--card);border-radius:26px;padding:16px 16px 20px;box-shadow:0 10px 30px rgba(0,0,0,.6)">${html}</div></div>`;nextNf=false;nextOs=false;sheet.classList.add('rfull')}else sheet.classList.remove('rfull');sheet.classList.toggle('rdr',nextRd);nextRd=false;sheet.classList.toggle('nfull',nextNf);sheet.classList.toggle('osmall',nextOs);nextNf=false;nextOs=false;sheet.classList.toggle('pfloat',!ovOn&&!sheet.classList.contains('rfull')&&!sheet.classList.contains('rdr')&&/<(input|textarea|select)\b/.test(html));sheet.innerHTML=xl(html);prefillMin();if(ovOn){requestAnimationFrame(ovFit);setTimeout(ovFit,400);setTimeout(ovFit,900)}if(!sheet.open)sheet.showModal();if(!sheet._fabOff){sheet._fabOff=1;sheet.addEventListener('close',()=>document.body.classList.remove('sheet-on'))}document.body.classList.add('sheet-on');const om=sheet.querySelector('#omin');if(om&&document.activeElement===om)om.blur();sheet.scrollTop=0}
+function show(html){let ovOn=false;if(nextOv){ovOn=true;nextOv=false;const blank=nextBlank;nextBlank=false;const bg=ui.rSaved?ui.rSaved.html:'';html=`<div style="position:relative">${bg}<div style="position:fixed;inset:0;background:${blank?'rgba(0,0,0,.6)':'rgba(0,0,0,.5)'};z-index:1000"></div><div class="ovp" style="position:fixed;left:10px;right:10px;top:8vh;max-height:${(ui.rBar||rohVerses().length)?'calc(66vh)':'76vh'};overflow:auto;z-index:1001;background:var(--card);border-radius:26px;padding:16px 16px 20px;box-shadow:0 10px 30px rgba(0,0,0,.6)">${html}</div></div>`;nextNf=false;nextOs=false;sheet.classList.add('rfull')}else sheet.classList.remove('rfull');sheet.classList.toggle('rdr',nextRd);nextRd=false;sheet.classList.toggle('nfull',nextNf);sheet.classList.toggle('osmall',nextOs);nextNf=false;nextOs=false;sheet.classList.toggle('pfloat',!ovOn&&!sheet.classList.contains('rfull')&&!sheet.classList.contains('rdr')&&/<(input|textarea|select)\b/.test(html));sheet.innerHTML=xl(html);prefillMin();if(ovOn){requestAnimationFrame(ovFit);setTimeout(ovFit,400);setTimeout(ovFit,900)}if(!sheet.open)sheet.showModal();if(!sheet._fabOff){sheet._fabOff=1;sheet.addEventListener('close',()=>document.body.classList.remove('sheet-on'))}document.body.classList.add('sheet-on');const om=sheet.querySelector('#omin');if(om&&document.activeElement===om)om.blur();sheet.scrollTop=0}
 /* after stop, the minutes field already holds the time that was counted */
 /* the minutes field stays empty: it is only for a different time, and its label says so */
 function prefillMin(){}
@@ -2872,7 +2860,7 @@ function boldW(s,w){const e=esc(s);if(!w)return e;const b=w.toLowerCase(),st=b.l
 function origShow(){
   const M=ui.origMode,busy=ui.origBusy,err=ui.origErr,L=li();
   let body='';
-  if(busy)body=`<div class="card"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
+  if(busy)body=`<div class="card aigl"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
   else if(err)body=`<div style="color:#ff453a">${esc(err)}</div>`;
   else if(M==='verse'&&ui.orig)body=ui.orig.verses.map(v=>`<div style="margin-top:12px"><div class="small mut">${esc(v.v)}</div><div style="display:flex;flex-wrap:wrap;gap:12px 14px;margin-top:4px">${v.words.map(x=>`<div style="text-align:center;min-width:60px"><button data-a="rstrong" data-v="${esc(x.strong)}|${esc(x.gloss)}" style="min-height:0;padding:0 2px;background:none;color:#4aa3ff;font-size:13px;font-weight:700">${esc(x.strong)}</button><div style="font-size:14px">${esc(x.translit)}</div><div style="color:var(--acc);font-size:15px;font-weight:400">${esc(x.gloss)}</div></div>`).join('')}</div></div>`).join('')+`<p class="mut small" style="margin-top:14px">${ui.origNote||''}</p>`;
   else if(M==='word'&&ui.origWords)body=ui.origWords.map(x=>`<div style="margin-top:14px"><b>${esc(x.word)}</b> ${x.strong?`<span class="mut small">Strong ${esc(x.strong)}</span>`:''} ${x.original?`<span style="color:var(--acc)">${esc(x.original)}</span>`:''} ${x.translit?`(${esc(x.translit)})`:''}<div style="white-space:pre-wrap;margin-top:4px">${esc(x.meaning)}</div>${x.examples.length?`<div class="small mut" style="margin-top:8px">${EX_LB[L]}</div>`+x.examples.map(e=>`<div class="small" style="white-space:pre-wrap;margin-top:3px"><b>${esc(e.ref)}</b> ${boldW(e.note,x.word)}</div>`).join(''):''}</div>`).join('')+`<p class="mut small" style="margin-top:14px">${ui.origNote||''}</p>`;
@@ -2911,7 +2899,7 @@ async function origGo(req,noPush){
   finally{ui.origBusy=false;origShow()}
 }
 function origBlock(){
-  if(ui.origBusy)return `<div class="card chai-res" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
+  if(ui.origBusy)return `<div class="card chai-res aigl" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
   if(ui.origErr)return `<div class="card chai-res" style="margin-top:12px;color:#ff453a">${esc(ui.origErr)}</div>`;
   const o=ui.orig;if(!o)return '';
   return `<div class="card chai-res" style="margin-top:12px"><div style="font-weight:700;font-size:18px;margin-bottom:6px">Originál</div>${o.words.map(x=>`<div style="margin-top:10px"><b>${esc(x.word||'')}</b> → <span style="color:var(--acc)">${esc(x.original||'')}</span> ${x.translit?`(${esc(x.translit)})`:''} <span class="mut small">${esc(x.strong||'')}</span><div class="small" style="white-space:pre-wrap">${esc(x.meaning||'')}</div></div>`).join('')}<p class="mut small" style="margin-top:12px">Strongove čísla a významy vygeneroval AI. Overte ich v Strongovej konkordancii.</p><button data-a="rorig" style="margin-top:8px;color:var(--acc);font-weight:700">${t('regen')}</button></div>`;
@@ -2971,7 +2959,7 @@ function cInfoChart(c){
 }
 function cInfoBlock(bi,ci){
   const k=nkey(bi,ci),r=ui.cInfo&&ui.cInfo.k===k?ui.cInfo:null;
-  if(ui.cInfoBusy===k)return `<div class="card chai-res" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
+  if(ui.cInfoBusy===k)return `<div class="card chai-res aigl" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
   if(!r&&ui.cInfoErr&&ui.cInfoErr.k===k)return `<div class="card chai-res" style="margin-top:12px;color:#ff453a">${esc(ui.cInfoErr.msg)}</div>`;
   if(!r)return '';
   const L=li(),h=(x,body)=>body?`<div style="margin-top:12px"><div style="font-weight:700;color:var(--acc);margin-bottom:4px">${x}</div>${body}</div>`:'';
@@ -3009,7 +2997,7 @@ async function studyNew(planRef){
   if(studyBusy)return;studyBusy=true;
   if(!sample)sample=await Promise.resolve(aiMeter(btGeminiAdapter())).catch(()=>null);
   if(!sample){studyBusy=false;show(top_('AI','b')+`<div class="card" style="color:#ff453a">${t('aiDenied')}</div>`);return}
-  show(top_('Generujem…','b')+`<div class="card chai-res" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`);
+  show(top_('Generujem…','b')+`<div class="card chai-res aigl" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`);
   const prev=(docs.studies?.items||[]).slice(0,12).map(x=>x.ref).filter(Boolean),last=prev[0]||'';
   const prompt=['Pravidlá:','Všetky texty výstupu (nadpisy, odseky aj otázky) píš v '+(INFO_LN[meta().lang]||'slovenčine')+'; tento jazyk má prednosť pred ostatnými pravidlami.',...STUDY_RULES,'',planRef?'Vypracuj štúdiu výhradne k pasáži: '+planRef+'. Ref nech je presne táto pasáž.':last?'Posledná štúdia bola: '+last+'. Pokračuj nasledujúcou súvislou pasážou v tej istej knihe; ak je to koniec knihy, začni alšou knihou Biblie.':'Začni prvou súvislou pasážou (napríklad z Genezis) a systematicky pokračuj.',prev.length?'Už prebrané odkazy, neopakuj ich: '+prev.join('; ')+'.':'','','Odpovedz len JSON bez úvodu s týmito poliami: {"title":"názov štúdie","ref":"presný biblický odkaz","readMinutes":5,"tldr":"hlavná myšlienka v 1 až 2 vetách","context":"historické, literárne, kultúrne a spoločenské pozadie","exposition":[{"h":"nadpis časti","t":"výklad"}],"languages":[{"term":"pojem","original":"pôvodný zápis","translit":"transliterácia","translation":"slovenský význam","note":"význam v kontexte"}],"themes":"hlavné teologické témy","interpretation":"interpretácie a zhodnotenie","crossRefs":"prepojenia","application":"praktická aplikácia","questions":["otázka 1","otázka 2"],"closing":"záverečná myšlienka"}. Ak pôvodné jazyky nepomáhajú, nechaj languages prázdne pole.'].filter(x=>x!==undefined).join('\n');
   try{
@@ -3031,7 +3019,7 @@ function chAiMenu(){
 }
 function chapAiBlock(bi,ci){
   const k=nkey(bi,ci),res=ui.chAi&&ui.chAi.k===k?ui.chAi:null;
-  if(ui.chAiBusy===k)return `<div class="card chai-res" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
+  if(ui.chAiBusy===k)return `<div class="card chai-res aigl" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;
   if(!res&&ui.chAiErr&&ui.chAiErr.k===k)return `<div class="card chai-res" style="margin-top:12px;color:#ff453a">${esc(ui.chAiErr.msg)}</div>`;
   if(!res)return '';
   return `<div class="card chai-res" style="margin-top:12px"><div style="font-weight:700;font-size:20px;margin-bottom:6px">Q&amp;A</div>${aiSec(AIH.q[li()],res.qs)}${aiSec(AIH.a[li()],res.apps)}<div class="row" style="gap:8px;margin-top:10px"><button type="button" data-a="chai" style="flex:1;color:var(--acc);font-weight:700">${t('regen')}</button><button type="button" class="pri" data-a="ai2note" style="flex:1">${t('insNote')}</button></div></div>`;
@@ -3055,7 +3043,7 @@ function vpItems(){return docs.vpins?.items||[]}
 function vpOnAll(r,vis){return vis.length>0&&vis.every(vi=>vpItems().some(x=>x.k===vpKey(r.bi,r.ci,vi)))}
 function vpHomeHTML(){const L=vpItems();if(!L.length)return '';return `<section class="card" style="margin-top:10px"><div style="font-weight:700;font-size:18px;margin-bottom:4px">Verše</div>${L.map(x=>`<div data-a="rgo" data-v="${x.bi}:${x.ci}:${x.vi}" style="margin-top:10px;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="color:var(--acc);font-weight:700;font-size:12px">${esc(x.ref)}</span><button type="button" class="icon on" data-a="vpunpin" data-v="${esc(x.k)}" aria-label="Odopnúť verš" aria-pressed="true">${ic('pin')}</button></div><div style="margin-top:4px;line-height:1.5;font-size:16px">${esc(x.text)}</div></div>`).join('')}</section>`}
 function meanHTML(m){return (m.items||[]).map(x=>`<div style="margin-top:12px"><div style="font-weight:700;font-size:20px;margin-bottom:6px;color:var(--acc)">${esc(x.ref)}</div><div style="white-space:pre-wrap;margin-bottom:6px">${esc(x.text)}</div></div>`).join('')}
-function meanBlock(){const m=ui.mean;if(!m)return '';if(m.busy)return `<div class="card chai-res" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;if(m.err)return `<div class="card chai-res" style="margin-top:12px;color:#ff453a">${esc(m.err)}</div>`;return `<div class="card chai-res" style="margin-top:12px">${meanHTML(m)}<div class="row" style="gap:8px;margin-top:12px"><button data-a="rai" style="flex:1;color:var(--acc);font-weight:700">Generovať znova</button><button class="pri" data-a="mesave" style="flex:1">Uložiť do poznámok</button></div><p class="mut small" style="margin-top:10px">Vygeneroval AI. Over si to v Biblii.</p></div>`}
+function meanBlock(){const m=ui.mean;if(!m)return '';if(m.busy)return `<div class="card chai-res aigl" style="margin-top:12px"><span class="thinkdots" role="status" aria-label="${t('thinking')}"><i></i><i></i><i></i></span></div>`;if(m.err)return `<div class="card chai-res" style="margin-top:12px;color:#ff453a">${esc(m.err)}</div>`;return `<div class="card chai-res" style="margin-top:12px">${meanHTML(m)}<div class="row" style="gap:8px;margin-top:12px"><button data-a="rai" style="flex:1;color:var(--acc);font-weight:700">Generovať znova</button><button class="pri" data-a="mesave" style="flex:1">Uložiť do poznámok</button></div><p class="mut small" style="margin-top:10px">Vygeneroval AI. Over si to v Biblii.</p></div>`}
 /* text vedla ikony: označené jedno slovo → to slovo; viac slov alebo celé vers(y) → odkaz v Biblii */
 function meanTitle(){const r=rC(),c=rohData().books[r.bi].chapters[r.ci],ws=ui.rW||[];if(ws.length===1){const [vi,wi]=ws[0].split(':').map(Number),w=cw(((c.verses[vi]?.text)||'').split(/\s+/)[wi]||'');if(w)return `<span style="font-weight:700;font-size:20px">${esc(w)}</span>`}const vis=rohVerses();if(!vis.length)return '';const nums=vis.map(vi=>+c.verses[vi].verse);const parts=[];let st=nums[0],pv=nums[0];for(const n of nums.slice(1).concat([null])){if(n===pv+1){pv=n;continue}parts.push(st===pv?`${st}`:`${st}–${pv}`);if(n!=null){st=n;pv=n}}return `<span style="font-weight:700;font-size:20px">${esc(`${bn(r.bi)} ${c.chapter}:${parts.join(', ')}`)}</span>`}
 function meanShow(){const bi=ui.rS.bi,ci=ui.rS.ci;if(!ui.meanOpen){ui.rSaved={html:sheet.innerHTML,top:sheet.scrollTop};ui.meanOpen=true}nextOv=true;show(top_(meanTitle(),'b',false,true,`<button class="iconrow" data-a="rback" aria-label="${t('prev')}">${ic('left')}</button>`)+meanBlock())}
@@ -4279,7 +4267,7 @@ function gmApplyLearned(){const g=gmG();gmBank().forEach(q=>(g.learn[q.id]||[]).
 function gmList(q){return q.items.map((it,i)=>i+': '+it.show).join('\n')}
 function gmIdx(m,q){const n=Number(m);return Number.isInteger(n)&&n>=0&&!!q.items[n]}
 function gmNearest(v){const n=Number(v);if(!isFinite(n))return 30;return GM_PTS.reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a)}
-async function gmJSON(prompt,opts){try{const r=await sample.json(prompt,{...opts,quiet:true});return r&&typeof r==='object'?r:null}catch(e){return null}}
+async function gmJSON(prompt,opts){try{const r=await sample.json(prompt,opts||{});return r&&typeof r==='object'?r:null}catch(e){return null}}
 function gmMatchPrompt(q,answer,list,have){
   return 'Biblická hra. Otázka: "'+q.q+'"\n'+
     'Hráčova odpoveď: "'+answer+'"\n'+
@@ -5594,7 +5582,7 @@ function verse(h){
 }
 async function truth(q,a){
   if(typeof sample==='undefined'||!sample||meta().ai===false)return null;
-  const ask=o=>sample.json(`Biblická hra. Úloha: "${q}". Odpoveď hráča: "${a}". Over podľa Biblie, či je pravdivá a či nie je iným zápisom už uznaných: ${st().found.join(', ')||'žiadne'}. Vráť iba JSON {"ok":true alebo false,"meno":"správny slovenský tvar"}.`,{...o,quiet:true});
+  const ask=o=>sample.json(`Biblická hra. Úloha: "${q}". Odpoveď hráča: "${a}". Over podľa Biblie, či je pravdivá a či nie je iným zápisom už uznaných: ${st().found.join(', ')||'žiadne'}. Vráť iba JSON {"ok":true alebo false,"meno":"správny slovenský tvar"}.`,o);
   try{let can=false;try{can=(await sample.limits()).webSearch}catch(e){}
     try{return await ask(can?{webSearch:true}:{})}catch(e){return can?await ask({}):null}
   }catch(e){return null}
@@ -5996,17 +5984,17 @@ html.ipad .sgi>.sg,html.ipad .sgi>.statcal{flex:1}
 .sgrz{width:36px!important;height:36px!important}
 </style>
 <style id="ai-glow">
-#aiglow{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none;z-index:2147483000;opacity:0;transition:opacity .5s ease;--hot:color-mix(in srgb,var(--acc) 40%,#ffe46b)}
-#aiglow:not(:popover-open){display:none}
-#aiglow.on{opacity:1}
-#aiglow::before{content:"";position:absolute;inset:0;border-radius:var(--gr,0px);box-shadow:0 0 0 80px var(--acc),inset 0 0 0 3px var(--acc),inset 0 0 16px 6px var(--acc),inset 0 0 46px 6px color-mix(in srgb,var(--acc) 55%,transparent),inset 0 0 130px color-mix(in srgb,var(--acc) 30%,transparent);animation:glowbreath 2.6s ease-in-out infinite alternate}
-html[data-dev=iphone] #aiglow{--gr:44px}html[data-dev=ipad] #aiglow{--gr:22px}
-#aiglow i{position:absolute;top:0;width:76px;height:46vh;background:radial-gradient(closest-side,var(--hot),color-mix(in srgb,var(--hot) 55%,transparent) 45%,transparent);animation:glowrun 3.8s cubic-bezier(.45,.1,.55,.9) infinite}
-#aiglow i:first-child{left:-38px}#aiglow i:last-child{right:-38px}
-@keyframes glowrun{from{transform:translateY(-46vh)}to{transform:translateY(100vh)}}
-@keyframes glowbreath{from{opacity:.78}to{opacity:1}}
-#aiglow.still::before,#aiglow.still i{animation:none}#aiglow.still i{top:27vh}
-@media (prefers-reduced-motion:reduce){#aiglow::before,#aiglow i{animation:none}#aiglow i{top:27vh}}
+/* žiara okolo bloku, v ktorom AI práve niečo tvorí; keď je blok v plávajúcom okne, svieti celé okno */
+@property --ga{syntax:"<angle>";inherits:false;initial-value:0deg}
+html:root :is(.aigl,.ovp:has(.aigl)){border-color:transparent!important;--hot:color-mix(in srgb,var(--acc) 35%,#ffe88a);animation:glowbreath 1.8s ease-in-out infinite alternate}
+html:root .aigl{position:relative}
+html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;padding:2.5px;background:conic-gradient(from var(--ga),var(--acc) 0 22%,var(--hot) 32%,#fff 36%,var(--hot) 40%,var(--acc) 52% 72%,var(--hot) 86%,var(--acc) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:glowspin 2.8s linear infinite}
+html:root :is(.aigl,.ovp:has(.aigl))::after{padding:7px;filter:blur(6px);opacity:.75}
+html:root .ovp:has(.aigl) .aigl{animation:none;box-shadow:none!important}
+html:root .ovp:has(.aigl) .aigl::before,html:root .ovp:has(.aigl) .aigl::after{content:none}
+@keyframes glowspin{to{--ga:360deg}}
+@keyframes glowbreath{from{box-shadow:0 0 7px color-mix(in srgb,var(--acc) 45%,transparent)}to{box-shadow:0 0 18px 1px color-mix(in srgb,var(--acc) 75%,transparent)}}
+@media (prefers-reduced-motion:reduce){html:root :is(.aigl,.ovp:has(.aigl)),html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{animation:none!important}html:root :is(.aigl,.ovp:has(.aigl)){box-shadow:0 0 12px color-mix(in srgb,var(--acc) 60%,transparent)}}
 </style>
 <style id="looks-2">
 /* Komiks: bodkovaný papier, hrubé čierne linky, tvrdý tieň bez rozmazania, komiksové nadpisy */
