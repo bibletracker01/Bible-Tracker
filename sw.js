@@ -27,6 +27,6 @@ self.addEventListener('fetch',e=>{
 
 /* pripomienka na čítanie: správa zo servera pri zatvorenej appke a ťuknutie na ňu */
 self.addEventListener('push',e=>{let d={};try{d=e.data.json()}catch(err){}
-  e.waitUntil(self.registration.showNotification(d.title||'Bible Tracker',{body:d.body||'',icon:'icons/icon-192.png',tag:'bt-remind'}))});
+  e.waitUntil(self.registration.showNotification(d.title||'Bible Tracker',{body:d.body||'',icon:'icons/icon-192.png',tag:d.tag||'bt-remind'}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(L=>L[0]?L[0].focus():self.clients.openWindow('./')))});

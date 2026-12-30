@@ -262,27 +262,39 @@ function remHTML(){
   const info=!can?(remIos()&&!remHome()?'Na iPhone a iPade pripomienka funguje, len keď máš appku na ploche: v Safari ťukni na Zdieľať a potom Pridať na plochu.':'Tento prehliadač upozornenia nepodporuje.')
     :den?'Upozornenia sú v prehliadači zakázané. Povoľ ich pre túto stránku v jeho nastaveniach.'
     :r.on&&r.push?'Pripomienka príde aj pri zatvorenej appke, ale len keď v ten deň ešte nemáš zapísané čítanie.'
-    :r.on?'Pripomienka zatiaľ príde, len keď je appka otvorená. Pri zatvorenej appke začne chodiť po nasadení na živú stránku.'
+    :r.on?(DB?'Pripomienka teraz príde, len keď je appka otvorená. Spojenie so serverom sa nepodarilo, skús ju vypnúť a zapnúť.':'Bez účtu príde pripomienka, len keď je appka otvorená. Po prihlásení príde aj pri zatvorenej.')
     :'V zvolenom čase príde upozornenie, ale len keď v ten deň ešte nemáš zapísané čítanie.';
-  return `<div class="card"><button class="toggle" role="switch" aria-checked="${r.on&&can&&!den}" data-x="rem" ${can&&!den?'':'disabled'}><span class="grow">Pripomenúť čítanie</span><i></i></button>${r.on&&can&&!den?`<label for="remt">Čas pripomienky</label><input id="remt" type="time" value="${esc(r.time)}">`:''}<p class="mut small" style="margin:10px 4px 0">${info}</p></div>`;
+  return `<div class="card"><button class="toggle" role="switch" aria-checked="${r.on&&can&&!den}" data-x="rem" ${can&&!den?'':'disabled'}><span class="grow">Pripomenúť čítanie</span><i></i></button>${r.on&&can&&!den?`<p class="mut small" style="margin:12px 4px 4px" id="remtl">Čas pripomienky</p><input id="remt" aria-labelledby="remtl" type="time" value="${esc(r.time)}">`:''}<p class="mut small" style="margin:10px 4px 0">${info}</p></div>`;
 }
 const remKey=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))};
-/* zápis zariadenia na server; kým serverová časť nie je nasadená, ostane len miestna pripomienka */
+/* jedno prihlásenie zariadenia na upozornenia, spoločné pre pripomienku a pre správcu AI */
+async function pushSub(){
+  const res=await fetch(REM_FN());if(!res.ok)throw new Error('server '+res.status);
+  const {key}=await res.json(),reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  /* staré prihlásenie s iným kľúčom by server nevedel použiť */
+  if(sub?.options?.applicationServerKey&&String(new Uint8Array(sub.options.applicationServerKey))!==String(remKey(key))){await sub.unsubscribe();sub=null}
+  return (sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:remKey(key)})).toJSON();
+}
+async function pushDrop(table){
+  const s=await (await navigator.serviceWorker.ready).pushManager.getSubscription();if(!s)return;
+  await window.SB.from(table).delete().eq('endpoint',s.endpoint);
+  if(!remGet().push&&!lsGet('bt-ai-alert'))await s.unsubscribe();
+}
+/* zápis zariadenia na server; keď sa nepodarí, ostane len miestna pripomienka */
 async function remPush(){
   const r=remGet();if(!r.on||!DB||!window.SB||!('PushManager' in window)){remSet({push:false});return}
   try{
-    const res=await fetch(REM_FN());if(!res.ok)throw new Error('server '+res.status);
-    const {key}=await res.json(),reg=await navigator.serviceWorker.ready;
-    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:remKey(key)}),j=sub.toJSON();
+    const j=await pushSub();
     const {error}=await window.SB.from('reading_reminders').upsert({endpoint:j.endpoint,user_id:UID,p256dh:j.keys.p256dh,auth:j.keys.auth,at_time:r.time,tz:Intl.DateTimeFormat().resolvedOptions().timeZone,day_start:dayStartH(),lang:meta().lang},{onConflict:'user_id,endpoint'});
     if(error)throw error;remSet({push:true});
   }catch(e){remSet({push:false})}
 }
 /* pri odhlásení server zariadenie zabudne, nastavenie času tu ostane */
-const remForget=async()=>{const on=remGet().on;await remOff();remSet({on})};
+const remForget=async()=>{const on=remGet().on;await aiAlertOff();await remOff();remSet({on})};
 async function remOff(){
   const was=remGet().push;remSet({on:false,push:false});if(!was)return;
-  try{const s=await (await navigator.serviceWorker.ready).pushManager.getSubscription();if(s){await window.SB.from('reading_reminders').delete().eq('endpoint',s.endpoint);await s.unsubscribe()}}catch(e){console.error(e)}
+  try{await pushDrop('reading_reminders')}catch(e){console.error(e)}
 }
 let remTried=false;
 async function remTick(){
@@ -354,7 +366,32 @@ function groupBody(gid,ids){
 }
 
 /* ---------- AI: cez čí kľúč to práve ide ---------- */
-const aiStatus=()=>`<div class="card" style="margin-bottom:10px"><b>${btGeminiKey()?'AI ide cez tvoj vlastný kľúč':btAiShared?'AI ide cez spoločný kľúč aplikácie':'AI zatiaľ nemá kľúč'}</b><p class="mut small" style="margin:6px 0 0">${btGeminiKey()?'Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.':btAiShared?'Platí preň denný limit. Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj.':'Vlož si nižšie vlastný kľúč.'}</p></div>`;
+const aiStatus=()=>`<div class="card" style="margin-bottom:10px"><b>${btGeminiKey()?'AI ide cez tvoj vlastný kľúč':btAiShared?'AI ide cez spoločný kľúč aplikácie':'AI zatiaľ nemá kľúč'}</b><p class="mut small" style="margin:6px 0 0">${btGeminiKey()?'Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.':btAiShared?'Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.':'Vlož si nižšie vlastný kľúč.'}</p></div>`;
+
+/* ---------- spotreba spoločnej AI: vidí ju len správca (server ostatným vráti null) ---------- */
+let aiUse=null;
+async function aiUseLoad(){
+  if(!DB||!window.SB)return;
+  try{const {data,error}=await window.SB.rpc('ai_overview');if(error)throw error;if(!data&&!aiUse)return;aiUse=data;render()}catch(e){console.warn(e)}
+}
+const aiPct=()=>Math.round(aiUse.d1/aiUse.limit*100);
+const aiBanner=()=>aiUse&&(aiUse.d1*10>=aiUse.limit*7||aiUse.refused)?`<button class="card tap revban" data-x="aiopen" style="margin-top:10px">${acc('star')}<span class="grow"><b>${xlt('Spoločná AI')}: ${aiPct()} %</b><br><span class="mut small">${aiUse.refused?xlt('Google dnes už odmietol otázku pre svoj limit.'):`${aiUse.d1} / ${aiUse.limit} ${xlt('otázok dnes')}`}</span></span>${ic('right')}</button>`:'';
+function aiUseHTML(){
+  const u=aiUse,p=aiPct(),A=u.anon,can='Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window,on=!!lsGet('bt-ai-alert')&&can&&Notification.permission==='granted';
+  const when=d=>d?new Date(d).toLocaleString(['sk','cs','en'][li()],{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  const row=(n,sub,x)=>`<tr><th scope="row"><span>${n}</span><br><span class="mut small">${sub}</span></th><td>${x.d1}</td><td>${x.d7}</td><td>${x.d30}</td></tr>`;
+  const rows=u.people.map(x=>row(esc(x.name||xlt('Bez mena'))+(x.me?` (${xlt('ty')})`:''),when(x.last),x)).join('')+(A.d30?row(xlt('Ľudia bez účtu'),`${xlt('zariadenia')}: ${A.devices}, ${xlt('najviac dnes z jedného')}: ${A.top1}`,A):'');
+  return `<div class="card"><div class="row between"><b>Dnes</b><b>${p} %</b></div><div class="bar" style="margin:10px 0" role="img" aria-label="${p} %"><i style="width:${Math.min(100,p)}%${p>=70?';background:var(--redt,#ff453a)':''}"></i></div><p class="mut small" style="margin:0">${u.d1} / ${u.limit} ${xlt('otázok dnes')}. ${xlt('Počítadlo sa vynuluje')} ${when(u.resets)}, ${xlt('tak ako u Googlu')}.</p>${u.refused?`<p class="small" style="margin:8px 0 0"><b>Google dnes už odmietol otázku pre svoj limit.</b></p>`:''}</div>
+  <div class="card aiuse" style="margin-top:10px">${rows?`<table><thead><tr><th scope="col">Kto</th><th scope="col">Dnes</th><th scope="col">7 dní</th><th scope="col">30 dní</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="mut" style="margin:0">Zatiaľ sa nikto nič nepýtal.</p>'}<p class="mut small" style="margin:10px 0 0">Vidíš len počty, obsah otázok sa neukladá. Kto má vlastný kľúč, tu nie je.</p></div>
+  <div class="card" style="margin-top:10px"><button class="toggle" role="switch" aria-checked="${on}" data-x="aialert" ${can&&Notification.permission!=='denied'?'':'disabled'}><span class="grow">Upozorniť ma pri 70 %</span><i></i></button><p class="mut small" style="margin:8px 4px 0">${can?'Príde na toto zariadenie aj pri zatvorenej appke, pri 70 % a pri 100 %, každé najviac raz za deň.':remIos()&&!remHome()?'Na iPhone a iPade upozornenie funguje, len keď máš appku na ploche.':'Tento prehliadač upozornenia nepodporuje.'}</p><p style="margin:14px 4px 6px" id="ailiml">Denná hranica, z ktorej sa počíta 70 %</p><input id="ailim" aria-labelledby="ailiml" type="number" inputmode="numeric" min="1" max="1000000" value="${u.limit}"><p class="mut small" style="margin:8px 4px 0">Ľudí neobmedzuje, slúži len na upozornenie. Skutočný limit kľúča ukazuje <a href="https://aistudio.google.com/rate-limit" target="_blank" rel="noopener">Google AI Studio</a>.</p></div>`;
+}
+async function aiAlertOn(){
+  if((Notification.permission==='granted'?'granted':await Notification.requestPermission())!=='granted')return render();
+  try{const j=await pushSub(),{error}=await window.SB.from('ai_alert_devices').upsert({user_id:UID,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'user_id,endpoint'});if(error)throw error;lsSet('bt-ai-alert',true)}
+  catch(e){console.warn(e);toast(xlt('Upozornenie sa nepodarilo zapnúť. Skús to znova.'))}
+  render();
+}
+async function aiAlertOff(){if(!lsGet('bt-ai-alert'))return;lsDel('bt-ai-alert');try{await pushDrop('ai_alert_devices')}catch(e){console.warn(e)}}
 
 /* ---------- kliknutia ---------- */
 document.addEventListener('click',async e=>{
@@ -382,19 +419,47 @@ document.addEventListener('click',async e=>{
     const p=Notification.permission==='granted'?'granted':await Notification.requestPermission();
     if(p==='granted'){remSet({on:true,last:''});render();await remPush()}render();
   }
+  else if(a==='aiopen'){ui.view='set';ui.sec='aiuse';render();aiUseLoad()}
+  else if(a==='aialert'){if(lsGet('bt-ai-alert')){await aiAlertOff();render()}else await aiAlertOn()}
   else if(a==='gtab'){ui.gtab=v;render()}
   else if(a==='gmore'){ui.gmOpen={...(ui.gmOpen||{}),[v]:!ui.gmOpen?.[v]};render()}
   else if(a==='gcmp'){ui.gcmp=v;render()}
 });
-document.addEventListener('change',async e=>{if(e.target.id==='remt'&&e.target.value){remSet({time:e.target.value,last:''});await remPush()}});
+document.addEventListener('change',async e=>{if(e.target.id==='remt'&&e.target.value){remSet({time:e.target.value,last:''});await remPush()}
+  if(e.target.id==='ailim'){const n=Math.round(Number(e.target.value));if(!(n>=1&&n<=1e6))return render();const {error}=await window.SB.rpc('set_ai_day_limit',{p_limit:n});toast(xlt(error?'Uloženie zlyhalo.':'Uložené'));aiUseLoad()}});
 
 /* ---------- české a anglické znenie nových textov ---------- */
 const L3=(...x)=>x[li()];
-const XL_NEW={"AI ide cez tvoj vlastný kľúč":["AI jde přes tvůj vlastní klíč","AI uses your own key"],
+const XL_NEW={"Pripomienka teraz príde, len keď je appka otvorená. Spojenie so serverom sa nepodarilo, skús ju vypnúť a zapnúť.":["Připomínka teď přijde, jen když je aplikace otevřená. Spojení se serverem se nepodařilo, zkus ji vypnout a zapnout.","For now the reminder comes only while the app is open. The server could not be reached, try turning it off and on."],
+"Bez účtu príde pripomienka, len keď je appka otvorená. Po prihlásení príde aj pri zatvorenej.":["Bez účtu přijde připomínka, jen když je aplikace otevřená. Po přihlášení přijde i při zavřené.","Without an account the reminder comes only while the app is open. Sign in to get it with the app closed."],
+"Spotreba spoločnej AI":["Spotřeba společné AI","Shared AI usage"],
+"Spoločná AI":["Společná AI","Shared AI"],
+"Google dnes už odmietol otázku pre svoj limit.":["Google dnes už odmítl otázku kvůli svému limitu.","Google has already refused a request today because of its limit."],
+"otázok dnes":["otázek dnes","requests today"],
+"Bez mena":["Beze jména","No name"],
+"ty":["ty","you"],
+"Ľudia bez účtu":["Lidé bez účtu","People without an account"],
+"zariadenia":["zařízení","devices"],
+"najviac dnes z jedného":["nejvíc dnes z jednoho","most today from one"],
+"Počítadlo sa vynuluje":["Počítadlo se vynuluje","The counter resets"],
+"tak ako u Googlu":["stejně jako u Googlu","same as at Google"],
+"Kto":["Kdo","Who"],
+"7 dní":["7 dní","7 days"],
+"30 dní":["30 dní","30 days"],
+"Zatiaľ sa nikto nič nepýtal.":["Zatím se nikdo na nic neptal.","Nobody has asked anything yet."],
+"Vidíš len počty, obsah otázok sa neukladá. Kto má vlastný kľúč, tu nie je.":["Vidíš jen počty, obsah otázek se neukládá. Kdo má vlastní klíč, tu není.","You see only counts, the content is not stored. People with their own key are not here."],
+"Upozorniť ma pri 70 %":["Upozornit mě při 70 %","Alert me at 70 %"],
+"Príde na toto zariadenie aj pri zatvorenej appke, pri 70 % a pri 100 %, každé najviac raz za deň.":["Přijde na toto zařízení i při zavřené aplikaci, při 70 % a při 100 %, každé nejvýš jednou za den.","It comes to this device even with the app closed, at 70 % and at 100 %, each at most once a day."],
+"Na iPhone a iPade upozornenie funguje, len keď máš appku na ploche.":["Na iPhonu a iPadu upozornění funguje, jen když máš aplikaci na ploše.","On iPhone and iPad the alert works only when the app is on the Home Screen."],
+"Denná hranica, z ktorej sa počíta 70 %":["Denní hranice, ze které se počítá 70 %","Daily limit the 70 % is counted from"],
+"Ľudí neobmedzuje, slúži len na upozornenie. Skutočný limit kľúča ukazuje":["Lidi neomezuje, slouží jen k upozornění. Skutečný limit klíče ukazuje","It does not restrict anyone, it is only for the alert. The key's real limit is shown in"],
+"Upozornenie sa nepodarilo zapnúť. Skús to znova.":["Upozornění se nepodařilo zapnout. Zkus to znovu.","The alert could not be turned on. Try again."],
+"Uloženie zlyhalo.":["Uložení selhalo.","Saving failed."],
+"AI ide cez tvoj vlastný kľúč":["AI jde přes tvůj vlastní klíč","AI uses your own key"],
 "AI ide cez spoločný kľúč aplikácie":["AI jde přes společný klíč aplikace","AI uses the app's shared key"],
 "AI zatiaľ nemá kľúč":["AI zatím nemá klíč","AI has no key yet"],
 "Spoločný kľúč sa nepoužíva. Keď svoj kľúč odstrániš, použije sa spoločný, ak je zapnutý.":["Společný klíč se nepoužívá. Když svůj klíč odstraníš, použije se společný, pokud je zapnutý.","The shared key is not used. If you remove yours, the shared one is used when it is on."],
-"Platí preň denný limit. Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj.":["Platí pro něj denní limit. Biblický text, otázka nebo tvoje odpověď ve hře jdou přes server do Google Gemini. Pokud si níže vložíš vlastní klíč, použije se ten tvůj.","It has a daily limit. Bible text, the question or your answer in a game go through the server to Google Gemini. If you add your own key below, yours is used."],
+"Biblický text, otázka alebo tvoja odpoveď v hre idú cez server do Google Gemini. Správca appky vidí tvoje meno a počet otázok, nie ich obsah. Ak si nižšie vložíš vlastný kľúč, použije sa ten tvoj a správca nevidí nič.":["Biblický text, otázka nebo tvoje odpověď ve hře jdou přes server do Google Gemini. Správce aplikace vidí tvoje jméno a počet otázek, ne jejich obsah. Pokud si níže vložíš vlastní klíč, použije se ten tvůj a správce nevidí nic.","Bible text, the question or your answer in a game go through the server to Google Gemini. The app's administrator sees your name and the number of requests, not their content. If you add your own key below, yours is used and the administrator sees nothing."],
 "Vlož si nižšie vlastný kľúč.":["Vlož si níže vlastní klíč.","Add your own key below."],
 "Séria sa prerušila":["Série se přerušila","Your streak was broken"],
 "Bola dlhá":["Trvala","It lasted"],
@@ -452,7 +517,6 @@ const XL_NEW={"AI ide cez tvoj vlastný kľúč":["AI jde přes tvůj vlastní k
 "Tento prehliadač upozornenia nepodporuje.":["Tento prohlížeč upozornění nepodporuje.","This browser does not support notifications."],
 "Upozornenia sú v prehliadači zakázané. Povoľ ich pre túto stránku v jeho nastaveniach.":["Upozornění jsou v prohlížeči zakázaná. Povol je pro tuto stránku v jeho nastavení.","Notifications are blocked in the browser. Allow them for this page in its settings."],
 "Pripomienka príde aj pri zatvorenej appke, ale len keď v ten deň ešte nemáš zapísané čítanie.":["Připomínka přijde i při zavřené aplikaci, ale jen když v ten den ještě nemáš zapsané čtení.","The reminder comes even when the app is closed, but only if no reading is logged that day."],
-"Pripomienka zatiaľ príde, len keď je appka otvorená. Pri zatvorenej appke začne chodiť po nasadení na živú stránku.":["Připomínka zatím přijde, jen když je aplikace otevřená. Při zavřené aplikaci začne chodit po nasazení na živou stránku.","For now the reminder comes only while the app is open. With the app closed it will start working once released on the live site."],
 "V zvolenom čase príde upozornenie, ale len keď v ten deň ešte nemáš zapísané čítanie.":["Ve zvolený čas přijde upozornění, ale jen když v ten den ještě nemáš zapsané čtení.","A notification comes at the chosen time, but only if no reading is logged that day."],
 "Kód na pozvanie":["Kód k pozvání","Invite code"],
 "Zatiaľ bez údajov":["Zatím bez údajů","No data yet"],

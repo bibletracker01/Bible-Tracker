@@ -994,9 +994,9 @@ async function boot(){
   DB=r.db;UID=r.id;
   if(!ready){ldrShow(t('loading'));setTimeout(()=>{if(!ready)note('slow')},10000)}
   const first=!ready;await syncDocs();if(first)ldrHide();
-  render();
+  render();aiUseLoad();
   setInterval(()=>{if(!document.hidden)syncDocs()},120000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDocs()});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncDocs();if(aiUse)aiUseLoad()}});
 }
 const setMeta=patch=>{docs.meta={...(docs.meta||{}),...patch};save('meta')};
 
@@ -1227,7 +1227,7 @@ function homeView(){
     <div style="text-align:right"><b class="num" style="display:block;font-size:16px;color:var(--acct,var(--acc));line-height:18px">${fmt(sec)}</b><div class="small mut" style="line-height:16px">${t('todayT')}</div></div>
   </div></div>
   
-  ${streakCard()}${m.tabs.memo?revBanner(true):''}${countryWeek()}${cnt('l')?bookProgress():''}
+  ${streakCard()}${m.tabs.memo?revBanner(true):''}${aiBanner()}${countryWeek()}${cnt('l')?bookProgress():''}
   ${vpHomeHTML()}${dPins.map(f=>`<a class="btn pri" style="margin-top:10px" href="${esc(f[1])}" target="_blank" rel="noopener" aria-label="${esc(f[0])}">${ic('dev')}${mini()?'':`<span>${esc(f[0])}</span>`}</a>`).join('')}
   ${m.tabs.pray&&pins.length?`${h2('pin',t('pinned'))}<div class="stackv">${pins.map(y=>`<button class="item" data-a="view" data-v="pray" style="border-radius:18px;text-align:left;width:100%">${acc('pin')}<span class="grow" style="white-space:pre-wrap">${esc(y.text)}</span></button>`).join('')}</div>`:''}
   ${m.tabs.sermons&&sPins.length?`${h2('pin',t('pinnedSermons'))}<div class="stackv">${sPins.map(y=>`<a class="item" href="${esc(y.url)}" target="_blank" rel="noopener" style="border-radius:18px;width:100%;color:inherit;text-decoration:none">${acc('sermons')}<span class="grow"><b>${esc(y.title)}</b>${y.speaker?`<br><span class="mut small">${esc(y.speaker)}</span>`:''}</span></a>`).join('')}</div>`:''}
@@ -1739,6 +1739,7 @@ function setView(){
   ${card('bibleset','b',t('b'),`${sub('Názov na tlačidle',`<div class="chips">${[['short','Skratka'],['full','Celý názov']].map(([v,l])=>`<button class="${(m.trLabel||'short')===v?'on':''}" data-a="trlabel" data-v="${v}" aria-pressed="${(m.trLabel||'short')===v}" ${off()}>${l}</button>`).join('')}</div>`)}${sub('Zdieľanie zvýrazňovania medzi prekladmi',`<div class="chips">${[['on','Zapnuté'],['off','Vypnuté']].map(([v,l])=>`<button class="${(m.shareHl===true?'on':'off')===v?'on':''}" data-a="shl" data-v="${v}" aria-pressed="${(m.shareHl===true?'on':'off')===v}" ${off()}>${l}</button>`).join('')}</div><p class="mut small" style="margin:8px 4px 0">Týka sa len celých zvýraznených veršov, nie ich častí.</p>${m.shareHl===true?`<div style="margin-top:14px"><p class="mut small" style="margin:0 4px 6px">Zdieľanie zvýrazňovania slov medzi prekladmi</p><div class="chips">${[['on','Zapnuté'],['off','Vypnuté']].map(([v,l])=>`<button class="${(m.shareWords===true?'on':'off')===v?'on':''}" data-a="shw" data-v="${v}" aria-pressed="${(m.shareWords===true?'on':'off')===v}" ${off()}>${l}</button>`).join('')}</div><p class="mut small" style="margin:8px 4px 0">Zvýraznené slová sa zdieľajú medzi prekladmi podľa poradia slov. Preklady majú rôzny počet slov, takže zvýraznenie môže sedieť na iných slovách.</p></div>`:''}`)}${sub('Pri kliknutí na kapitolu',`<div class="chips">${[['timer','Spustiť stopky'],['rohacek','Otvoriť text']].map(([v,l])=>`<button class="${(meta().playMode==='timer'?'timer':'rohacek')===v?'on':''}" data-a="playmode" data-v="${v}" aria-pressed="${(meta().playMode==='timer'?'timer':'rohacek')===v}" ${off()}>${l}</button>`).join('')}</div>`)}${sub('Preklady v Biblii',`${trGrp('Slovenské',['roh','slb','seb','ssv'])}${trGrp('České',['cep','bkr','b21','csp'])}<p class="mut small" style="margin-top:8px">Zapnuté preklady sa zobrazujú v Biblii a v čítačke.</p>`)}`)}
   ${card('vod','star','Verš dňa a Q&A',`${devoCancelHTML()}${vodBody()}<div class="card" style="margin-top:10px">${toggle('ai','1',t('aiToggle'),m.ai)}${m.ai?`<div class="row" style="gap:10px;margin-top:4px"><div style="flex:1"><label for="aiqn">${t('aiQsN')}</label><input id="aiqn" type="number" inputmode="numeric" min="0" max="99" value="${aiN().q}" ${off()}></div><div style="flex:1"><label for="aiapp">${t('aiAppsN')}</label><input id="aiapp" type="number" inputmode="numeric" min="0" max="99" value="${aiN().a}" ${off()}></div></div>`:''}</div>`)}
   ${card('app','info',t('inApp'),`<div class="card"><p style="margin:0">${t('firstTimeT')} <b>${m.firstTime?fd(m.firstTime,{day:'numeric',month:'numeric',year:'numeric'}):t('noneYet')}</b></p></div>`)}
+  ${aiUse?card('aiuse','star','Spotreba spoločnej AI',aiUseHTML()):''}
   ${card('gemini','star','Gemini API',aiStatus()+[
     `<div class="stackv" style="gap:10px">
       <p class="mut small">Nastavenie je jednorazové pre tento prehliadač. Bible Tracker používa Gemini na generovanie zamyslení, otázok a praktických aplikácií.</p>
@@ -5977,6 +5978,7 @@ html.desk.notime .statcols>.sg-top,html.desk #view:not(:has(.statcal)) .sg-top{g
 html.desk.notime .statcols>.sg-ot{order:4}
 </style>
 <style id="extras">
+.aiuse table{width:100%;border-collapse:collapse;font-size:15px}.aiuse :is(td,th){padding:8px 0 8px 10px;text-align:right;font-variant-numeric:tabular-nums;vertical-align:top;border-top:1px solid var(--card2)}.aiuse thead th{white-space:nowrap;border:0;color:var(--mut);font-size:13px;font-weight:500}.aiuse th:first-child{text-align:left;padding-left:0;overflow-wrap:anywhere;font-weight:600}
 html.lt:not([class*="look-"]){--sheet:#f4f4f6;--nav:#ffffff}
 html.lt:not([class*="look-"]) .icon[style*="background:#000"]{background:var(--card)!important}
 .verse-img::before,.vmob::before{background:linear-gradient(180deg,rgba(0,0,0,.14) 0%,rgba(0,0,0,.44) 100%)}

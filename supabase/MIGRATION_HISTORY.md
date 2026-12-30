@@ -27,18 +27,22 @@ from the recorded applied statements; they were not reconstructed from memory.
 | 20261226162026 | rollback_krillion_from_private_tracker | `migrations/20261226162026_rollback_krillion_from_private_tracker.sql` |
 | 20261227183918 | tighten_bible_tracker_api_privileges | `migrations/20261227183918_tighten_bible_tracker_api_privileges.sql` |
 | 20261227185115 | normalize_existing_bible_translation_data | `migrations/20261227185115_normalize_existing_bible_translation_data.sql` |
+| 20261230213710 | add_reading_reminders | `migrations/20261230213710_add_reading_reminders.sql` |
+| 20261230213837 | add_ai_usage | `migrations/20261230213837_add_ai_usage.sql` |
+
+The last two were applied on 2026-12-30 with the owner's approval, together with the edge functions
+`reading-reminder` and `gemini` (both `verify_jwt = false`, they check their callers themselves):
+
+- Reminder with the app closed: the pg_cron job `reading-reminder` runs every 5 minutes. Its shared
+  secret and the notification (VAPID) keys were generated on the server and exist only in Vault.
+- Shared Gemini key: the owner adds the function secret `GEMINI_API_KEY`. People have no limit; each
+  request is counted (who, when, no content) for 90 days. `app_admins` holds who sees the overview
+  and can turn on the alert at 70 % of `ai_settings.day_limit`; rows are added only by SQL.
 
 ## Prepared, not applied to production
 
 - `migrations/20261230193000_add_group_dashboard.sql` adds `groups.dash` (shared group
   dashboard posts). It is additive and waits for the owner's approval.
-- `migrations/20261230220000_add_reading_reminders.sql` with the function
-  `functions/reading-reminder` (reminder with the app closed). Before applying: set the function
-  secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `REMINDER_SECRET`, and store the same
-  `REMINDER_SECRET` value in Vault as `reading_reminder_secret`. Deploy with `verify_jwt = false`.
-- `migrations/20261230221000_add_ai_usage.sql` with the function `functions/gemini` (shared Gemini
-  key). The owner adds the secret `GEMINI_API_KEY`; optional limits per day: `AI_DAILY_PERSON`
-  (default 30) and `AI_DAILY_TOTAL` (default 300). Deploy with `verify_jwt = false`.
 
 ## LifeOS migrations intentionally left alone
 
@@ -54,7 +58,7 @@ No LifeOS schema, table, function, edge function or migration was modified.
 
 ## Current status and safe use
 
-- Production reports all 20 migration records; all 16 non-LifeOS SQL migration files are tracked here.
+- Production reports 22 migration records; all 18 non-LifeOS SQL migration files are tracked here.
 - The security migration `20261227183918` has already been applied to production.
 - `20261227185115` copied the existing 8 translation payloads into the normalized book table (66 rows per translation) and finalized each record. It preserved the original JSON books arrays byte-for-byte at the JSON value level (verified with MD5 hashes).
 - These files are a historical mirror. Do not execute old migrations against the already

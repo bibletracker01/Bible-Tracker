@@ -1,7 +1,6 @@
 -- Reading reminder: one row per device that allowed notifications.
--- Prepared only. Needs the owner's approval before it is applied to production.
--- Secrets are never stored here: the job reads its shared secret from Supabase Vault
--- (name: reading_reminder_secret), the function reads VAPID keys from its own settings.
+-- Secrets live only in Supabase Vault and are created there: the job's shared secret below,
+-- the notification (VAPID) keys by the function reading-reminder on its first run.
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
@@ -74,6 +73,31 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 revoke all on function public.due_reading_reminders() from public, anon, authenticated;
 grant execute on function public.due_reading_reminders() to service_role;
+
+do $$ begin
+  if not exists (select 1 from vault.secrets where name = 'reading_reminder_secret') then
+    perform vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'reading_reminder_secret');
+  end if;
+end $$;
+
+-- Only the server functions (service_role) may read or first-time save these.
+create function public.push_settings() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(name, decrypted_secret), '{}'::jsonb) from vault.decrypted_secrets
+  where name in ('reading_reminder_secret', 'push_public_key', 'push_private_key')
+$$;
+create function public.init_push_keys(p_public text, p_private text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('push_keys'));
+  if exists (select 1 from vault.secrets where name = 'push_public_key') then return; end if;
+  perform vault.create_secret(p_public, 'push_public_key');
+  perform vault.create_secret(p_private, 'push_private_key');
+end $$;
+revoke all on function public.push_settings() from public, anon, authenticated;
+revoke all on function public.init_push_keys(text, text) from public, anon, authenticated;
+grant execute on function public.push_settings() to service_role;
+grant execute on function public.init_push_keys(text, text) to service_role;
 
 select cron.schedule('reading-reminder', '*/5 * * * *', $$
   select net.http_post(
