@@ -40,10 +40,11 @@ The last three were applied on 2026-12-30 with the owner's approval, together wi
   request is counted (who, when, no content) for 90 days. `app_admins` holds who sees the overview
   and can turn on the alert at 70 % of `ai_settings.day_limit`; rows are added only by SQL.
 
-## Prepared, not applied to production
+## Applied on 31 December 2026
 
-- `migrations/20261230193000_add_group_dashboard.sql` adds `groups.dash` (shared group
-  dashboard posts). It is additive and waits for the owner's approval.
+- `migrations/20261231085630_add_group_dashboard.sql` adds `groups.dash` (shared group
+  dashboard posts). It is additive and approved by the owner. Production also holds a second
+  record of the same statements, `20261231121901`, which changed nothing.
 
 ## LifeOS migrations intentionally left alone
 
