@@ -5149,9 +5149,9 @@ dialog.cine-desert .cine-world.rise{background-position:0 0}
 #gmTop:has(.gm-scene-manna)~.gm-in #gmAns{border:0;border-radius:999px;padding-left:20px;background:var(--card);box-shadow:inset 4px 4px 9px var(--sh1,#0d0e11),inset -4px -4px 9px var(--sh2,#2b2f37)}
 #gmTop:has(.gm-scene-manna)~.gm-in #gmSubmit{border-radius:999px}
 @property --spin{syntax:'<angle>';initial-value:0deg;inherits:false}
-.cine-field{flex:1;min-width:0;display:flex;padding:2.5px;border-radius:999px;background:color-mix(in srgb,var(--fg,#eceef3) 14%,transparent);transition:background .3s,box-shadow .3s}
+.cine-field{flex:1;min-width:0;display:flex;padding:.85px;border-radius:999px;background:color-mix(in srgb,var(--fg,#eceef3) 14%,transparent);transition:background .3s,box-shadow .3s}
 .cine-form .cine-field input{width:100%}
-.cine-form.busy .cine-field{background:conic-gradient(from var(--spin),transparent 0 20%,var(--acc) 45%,#fff 52%,var(--acc) 60%,transparent 85%);box-shadow:0 0 28px color-mix(in srgb,var(--acc) 55%,transparent);animation:cspin 1.2s linear infinite}
+.cine-form.busy .cine-field{background:conic-gradient(from var(--spin),transparent 0 20%,var(--acc) 45%,#fff 52%,var(--acc) 60%,transparent 85%);box-shadow:0 0 9px color-mix(in srgb,var(--acc) 55%,transparent);animation:cspin 1.2s linear infinite}
 .cine-form.good .cine-field{background:#34c759;box-shadow:0 0 30px rgba(52,199,89,.65)}
 .cine-form.bad .cine-field{background:#ff453a;box-shadow:0 0 30px rgba(255,69,58,.6)}
 .cine-form.good~.cine-msg{color:#34c759}
@@ -5849,13 +5849,13 @@ html.ipad .sgi>.sg,html.ipad .sgi>.statcal{flex:1}
 @property --ga{syntax:"<angle>";inherits:false;initial-value:0deg}
 html:root :is(.aigl,.ovp:has(.aigl)){border-color:transparent!important;--hot:color-mix(in srgb,var(--acc) 35%,#ffe88a);animation:glowbreath 1.8s ease-in-out infinite alternate}
 html:root .aigl{position:relative}
-html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;padding:2.5px;background:conic-gradient(from var(--ga),var(--acc) 0 22%,var(--hot) 32%,#fff 36%,var(--hot) 40%,var(--acc) 52% 72%,var(--hot) 86%,var(--acc) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:glowspin 2.8s linear infinite}
-html:root :is(.aigl,.ovp:has(.aigl))::after{padding:7px;filter:blur(6px);opacity:.75}
+html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;padding:.85px;background:conic-gradient(from var(--ga),var(--acc) 0 22%,var(--hot) 32%,#fff 36%,var(--hot) 40%,var(--acc) 52% 72%,var(--hot) 86%,var(--acc) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:glowspin 2.8s linear infinite}
+html:root :is(.aigl,.ovp:has(.aigl))::after{padding:2.33px;filter:blur(2px);opacity:.75}
 html:root .ovp:has(.aigl) .aigl{animation:none;box-shadow:none!important}
 html:root .ovp:has(.aigl) .aigl::before,html:root .ovp:has(.aigl) .aigl::after{content:none}
 @keyframes glowspin{to{--ga:360deg}}
-@keyframes glowbreath{from{box-shadow:0 0 7px color-mix(in srgb,var(--acc) 45%,transparent)}to{box-shadow:0 0 18px 1px color-mix(in srgb,var(--acc) 75%,transparent)}}
-@media (prefers-reduced-motion:reduce){html:root :is(.aigl,.ovp:has(.aigl)),html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{animation:none!important}html:root :is(.aigl,.ovp:has(.aigl)){box-shadow:0 0 12px color-mix(in srgb,var(--acc) 60%,transparent)}}
+@keyframes glowbreath{from{box-shadow:0 0 2.33px color-mix(in srgb,var(--acc) 45%,transparent)}to{box-shadow:0 0 6px .33px color-mix(in srgb,var(--acc) 75%,transparent)}}
+@media (prefers-reduced-motion:reduce){html:root :is(.aigl,.ovp:has(.aigl)),html:root :is(.aigl,.ovp:has(.aigl))::before,html:root :is(.aigl,.ovp:has(.aigl))::after{animation:none!important}html:root :is(.aigl,.ovp:has(.aigl)){box-shadow:0 0 4px color-mix(in srgb,var(--acc) 60%,transparent)}}
 </style>
 <style id="looks-2">
 /* Komiks: bodkovaný papier, hrubé čierne linky, tvrdý tieň bez rozmazania, komiksové nadpisy */
