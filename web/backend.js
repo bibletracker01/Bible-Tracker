@@ -215,7 +215,7 @@ function sbAuthScreen(sb){
     o.style.cssText='position:fixed;inset:0;z-index:2147483000;overflow:auto;background:var(--bg,#0b0d12);color:var(--fg,#f2f2f7);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;font-family:inherit';
     let mode='in';
     const inp='width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid rgba(128,128,128,.4);background:var(--card,#161922);color:inherit;font-size:16px;margin-top:10px';
-    const pri='width:100%;padding:14px;border-radius:12px;border:0;font-size:16px;font-weight:700;margin-top:14px;background:var(--acc,#ff9f0a);color:#000';
+    const pri='width:100%;padding:14px;border-radius:12px;border:0;font-size:16px;font-weight:700;margin-top:14px;background:var(--acc,#ff9f0a);color:var(--ink,#000)';
     const lnk='background:none;border:0;color:inherit;width:100%;padding:8px;font-size:15px;margin-top:8px';
     function q(s){return o.querySelector(s)}
     function draw(msg,ok){
@@ -285,7 +285,7 @@ function btMove(){
   const o=document.createElement('div');o.id='btmove';
   o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0d12);color:var(--fg,#f2f2f7);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center';
   o.innerHTML='<div style="max-width:380px"><h1 style="font-size:26px;margin:0 0 10px">Bible Tracker</h1><p style="margin:0 0 18px;opacity:.75">Aplikácia má novú adresu. Otvor ju a pridaj si ju na plochu odtiaľ, prihlásenie ti potom zostane. Túto starú ikonu môžeš odstrániť.</p>'
-    +'<a href="'+BT_HOME+'" style="display:block;padding:14px;border-radius:12px;font-weight:700;background:var(--acc,#ff9f0a);color:#000;text-decoration:none">Otvoriť Bible Tracker</a></div>';
+    +'<a href="'+BT_HOME+'" style="display:block;padding:14px;border-radius:12px;font-weight:700;background:var(--acc,#ff9f0a);color:var(--ink,#000);text-decoration:none">Otvoriť Bible Tracker</a></div>';
   document.body.appendChild(o);
   location.replace(BT_HOME);
   return new Promise(()=>{});
