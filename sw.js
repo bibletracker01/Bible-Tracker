@@ -1,6 +1,6 @@
 /* Aplikácia sa otvorí aj bez internetu: najprv sieť (vždy najnovšia verzia), pri výpadku uložená kópia.
    Volania na Supabase a Gemini sa neukladajú. */
-const CACHE='bible-tracker-v4';
+const CACHE='bible-tracker-v5';
 const SHELL=['./','web/supabase-js.js','web/backend.js','web/extras.js','manifest.webmanifest','icons/icon-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
