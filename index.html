@@ -1551,7 +1551,7 @@ function pcTopics(){if(pcIdx()!==0)return '<ul style="margin:0;padding-left:20px
 const pcSum=()=>(pcIdx()?PCX[pcIdx()-1].s:['V Severnej Kórei sa má uctievať iba vládnuca rodina. Kto má Bibliu alebo sa modlí ku Kristovi, riskuje tábor či smrť pre seba aj svojich blízkych. Napriek tomu tam cirkev potajomky žije ďalej.','V Severní Koreji se má uctívat jen vládnoucí rodina. Kdo má Bibli nebo se modlí ke Kristu, riskuje tábor či smrt pro sebe i své blízké. Přesto tam církev potají žije dál.'])[li()===1?1:0];
 function countryWeek(){
   const cz=li()===1,open=!!ui.cwPray;
-  return `<div class="card cweek" style="margin:12px 0"><div class="row between" style="gap:10px;align-items:center"><button class="bk" data-a="view" data-v="mis" style="flex:none;width:auto;gap:0;color:inherit;font:inherit"><span class="mut small">${pcWeekly()?(cz?'Země týdne':'Krajina týždňa'):(cz?'Země dne':'Krajina dňa')}</span><b style="font-size:20px">${pcName()}</b><span class="mut small cwrank">${cz?'Index pronásledování':'Index prenasledovania'}: ${pcCur().r}. ${cz?'místo':'miesto'}</span></button><div class="cwinfo"><div>${pcSum()}</div><div><b>${cz?'Náměty k modlitbám':'Námety na modlitby'}</b>${pcTopics()}</div></div><button class="cwmap" data-a="view" data-v="mis" aria-label="${pcName()}" style="flex:1;min-width:90px;height:44px;min-height:0;padding:0;background:none;display:flex">${pcWorld('display:block;width:100%;height:100%;box-sizing:border-box',`${pcCur().ll[0]+85} ${62-pcCur().ll[1]} 190 56`)}</button><button class="cwpray" data-a="cwpray" aria-expanded="${open}" aria-label="${cz?'Náměty k modlitbám':'Námety na modlitby'}" style="flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:#ff8a00;color:#1a1000;display:flex;align-items:center;justify-content:center;font-size:24px">${ic('p')}</button></div>${open?`<div class="cwopen" style="line-height:1.6;margin-top:6px">${pcTopics()}</div>`:''}</div>`;
+  return `<div class="card cweek" style="margin:12px 0"><div class="row between" style="gap:10px;align-items:center"><button class="bk" data-a="view" data-v="mis" style="flex:none;width:auto;gap:0;color:inherit;font:inherit"><span class="mut small">${pcWeekly()?(cz?'Země týdne':'Krajina týždňa'):(cz?'Země dne':'Krajina dňa')}</span><b style="font-size:20px">${pcName()}</b><span class="mut small cwrank">${cz?'Index pronásledování':'Index prenasledovania'}: ${pcCur().r}. ${cz?'místo':'miesto'}</span></button><div class="cwinfo"><div>${pcSum()}</div><div><b>${cz?'Náměty k modlitbám':'Námety na modlitby'}</b>${pcTopics()}</div></div><button class="cwmap" data-a="view" data-v="mis" aria-label="${pcName()}" style="flex:1;min-width:90px;height:44px;min-height:0;padding:0;background:none;display:flex">${pcWorld('display:block;width:100%;height:100%;box-sizing:border-box',document.documentElement.classList.contains('desk')?`${pcCur().ll[0]+85} ${62-pcCur().ll[1]} 190 56`:`${pcCur().ll[0]+105} ${34-pcCur().ll[1]} 150 112`)}</button><button class="cwpray" data-a="cwpray" aria-expanded="${open}" aria-label="${cz?'Náměty k modlitbám':'Námety na modlitby'}" style="flex:none;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;background:#ff8a00;color:#1a1000;display:flex;align-items:center;justify-content:center;font-size:24px">${ic('p')}</button></div>${open?`<div class="cwopen" style="line-height:1.6;margin-top:6px">${pcTopics()}</div>`:''}</div>`;
 }
 function persecutedBlock(){if(pcIdx()!==0)return pcOther();
   const open=!!ui.pcOpen,cz=li()===1,L=(sk,cs)=>cz?cs:sk;
@@ -5938,7 +5938,18 @@ html.desk:not(.notime) .hero:has(>.herob):has(>.verse-img){display:grid;grid-tem
 html.desk:not(.notime) .hero>.herob{justify-self:start}
 html.desk:not(.notime) .hero>.verse-img{width:100%;max-width:none}
 html.desk:not(.notime) .hero>.ringb{justify-self:end}
-html:not(.desk) :is(.cwinfo,.cwrank){display:none}
+html:not(.desk) .cwrank{display:none}
+/* phones and iPads: name on top, map on a third of the card, summary and prayer points beside it */
+html:not(.desk) .cweek>.row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;align-items:start!important}
+html:not(.desk) .cweek .bk{grid-column:1/-1;display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+html:not(.desk) #view .cwmap{grid-column:1;grid-row:2;width:100%;min-width:0!important;height:auto!important;aspect-ratio:3/4}
+html:not(.desk) .cwinfo{grid-column:2;grid-row:2;min-width:0;display:grid;gap:8px;font-size:14px;line-height:1.5}
+html:not(.desk) .cwinfo>div{box-sizing:border-box;padding:10px 12px;border-radius:14px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
+html:not(.desk) .cwinfo b{color:var(--acct,var(--acc))}
+html:not(.desk) .cwinfo ul{margin:0!important;padding-left:16px!important}
+html:not(.desk) .cwinfo svg{width:16px;height:16px}
+html:not(.desk) .cweek :is(.cwpray,.cwopen){display:none!important}
+@media (min-width:700px){html:not(.desk) #view .cwmap{aspect-ratio:1/1}html:not(.desk) .cwinfo{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-self:stretch;align-items:stretch}}
 html.desk .cweek{margin:20px 0!important}
 html.desk .cweek>.row{gap:16px!important;align-items:stretch!important}
 html.desk .cweek .bk{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-width:130px}
