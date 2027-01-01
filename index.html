@@ -729,6 +729,7 @@ body.timing .fab{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
 .setcard .ic:last-child{width:18px;height:18px}
 .setbody{background:var(--card);border-radius:22px;padding:14px;margin:-4px 8px 4px;display:grid;gap:10px}
 body.onhome #view{padding-bottom:120px}
+body.embedset nav,body.embedset #timerbar{display:none!important}body.embedset main{padding-top:8px!important;padding-bottom:8px!important}
 </style>
 <main><div id="status" class="note" role="status" hidden></div><div id="view"></div></main>
 <div id="toast" role="status" hidden></div>
@@ -1715,17 +1716,23 @@ const toggle=(a,v,label,on)=>`<button class="toggle" role="switch" aria-checked=
 function tabList(){const o=(meta().order||[]).filter(k=>TABS.includes(k)&&k!=='home');const r=[...o];TABS.slice(1).filter(k=>!o.includes(k)).forEach(k=>{const at=k==='notes'&&r.includes('bible')?r.indexOf('bible')+1:k==='games'&&r.includes('groups')?r.indexOf('groups')+1:r.length;r.splice(at,0,k)});return r}
 function tabRows(m){const L=tabList();return L.map((k,i)=>`<div class="row" style="gap:6px;align-items:center">${toggle('tabt',k,t(k),m.tabs[k]).replace('class="toggle"','class="toggle" style="flex:1"')}<button class="icon" data-a="tabup" data-v="${k}" aria-label="Vyššie" ${i?'':'disabled'} ${off()}>▲</button><button class="icon" data-a="tabdown" data-v="${k}" aria-label="Nižšie" ${i<L.length-1?'':'disabled'} ${off()}>▼</button></div>`).join('')}
 function tabPicker(m){const L=tabList();return `<div class="tlist">${L.map(k=>`<div class="trow" data-k="${k}"><span class="thandle" aria-label="Presunúť">≡</span>${toggle('tabt',k,t(k),m.tabs[k]).replace('class="toggle"','class="toggle"')}</div>`).join('')}</div><p class="mut small" style="margin-top:8px">Chyť ≡ a potiahni kartu nahor alebo nadol.</p>`}
+const dayOpts=m=>`${[...Array(12)].map((_,h)=>`<option value="${h}" ${(Number(m.dayStart)||0)===h?'selected':''}>${pad(h)}:00</option>`).join('')}`;
+const dayField=m=>`<label for="dayst">${t('dayStartT')}</label><select id="dayst" aria-label="${t('dayStartT')}" ${off()}>${dayOpts(m)}</select>`;
+const backupHTML=()=>`${aiStatBlock()}<div style="display:grid;gap:10px"><button class="bkrow" data-a="copybackup" ${off()}>${t('bkCopy')}</button><button class="bkrow" data-a="dlbackup" ${off()}>${t('bkExport')}</button></div><p class="mut small" style="margin:16px 4px 8px">${t('bkRestoreLbl')}</p><div class="bkfile"><input type="file" id="bfile" accept=".json,application/json" aria-label="${t('bkRestoreLbl')}"></div><p class="mut small" style="margin:16px 4px 8px">${t('bkPaste')}</p><textarea id="bin" rows="4" placeholder="${t('pasteHere')}" style="width:100%;box-sizing:border-box;border-radius:14px;border:0;background:var(--card2);color:var(--fg);padding:12px;font:13px ui-monospace,monospace;resize:vertical"></textarea><button class="bkrow" id="brestore" data-a="restore" disabled style="margin-top:10px">${t('restore')}</button>`;
 function setView(){
   const m=meta(),open=ui.sec;
   const trGrp=(title,keys)=>`<div class="card" style="margin-top:10px"><div class="mut small" style="margin-bottom:2px">${title}</div>${keys.map(k=>toggle('trshow',k,TR_FULL[k],trShowList().includes(k))).join('')}</div>`;
   const card=(k,icon,title,body)=>{const o=open===k;return `<button class="setcard" data-a="setsec" data-v="${k}" aria-expanded="${o}" aria-label="${title}">${ic(icon)}${mini()?'':`<span class="grow">${title}</span>`}${ic(o?'down':'right')}</button>${o?`<div class="setbody">${body}</div>`:''}`};
   const sub=(title,body)=>`<div class="subsec"><div class="sublab">${title}</div>${body}</div>`;
+  if(BT_EMBED==='settings')return `<div class="stackv setlist"><div class="setbody" style="margin:0">
+    <label for="dayst">${t('dayStartT')}</label><select id="dayst" aria-label="${t('dayStartT')}" ${off()}>${dayOpts(m)}</select>
+    ${backupHTML()}</div></div>`;
   return head('set')+`<div class="stackv setlist">
-  ${card('lang','globe',t('language'),`<div class="chips">${[['sk','Slovenčina'],['cs','Čeština'],['en','English']].map(([v,l])=>`<button class="${m.lang===v?'on':''}" data-a="lang" data-v="${v}" ${off()}>${l}</button>`).join('')}</div>`)}
+  ${BT_EMBED?'':card('lang','globe',t('language'),`<div class="chips">${[['sk','Slovenčina'],['cs','Čeština'],['en','English']].map(([v,l])=>`<button class="${m.lang===v?'on':''}" data-a="lang" data-v="${v}" ${off()}>${l}</button>`).join('')}</div>`)}
   ${card('about','pencil',t('aboutMe'),`${sub(t('userName'),`<input id="uname" maxlength="30" value="${esc(m.userName||'')}" aria-label="${t('userName')}" ${off()}><p class="mut small" style="margin-top:6px">${t('userNameNote')}</p>`)}${sub(t('dailyGoal'),`<div class="chips">${[10,15,20,30,45,60].map(v=>`<button class="${m.goal===v?'on':''}" data-a="goal" data-v="${v}" ${off()}>${v} min</button>`).join('')}</div>
     <label for="goalin">${t('custom')}</label><input id="goalin" type="number" inputmode="numeric" min="1" max="600" value="${m.goal}" ${off()}>
-    <label for="dayst">${t('dayStartT')}</label><select id="dayst" aria-label="${t('dayStartT')}" ${off()}>${[...Array(12)].map((_,h)=>`<option value="${h}" ${(Number(m.dayStart)||0)===h?'selected':''}>${pad(h)}:00</option>`).join('')}</select>`)}`)}
-  ${card('menu','palette',t('secMenu'),`${sub(t('color'),`<div class="sw">${Object.entries(PICK).map(([k,c])=>`<button style="background:${c}" data-a="color" data-v="${k}" aria-label="${k}" aria-pressed="${m.color===k}" ${off()}></button>`).join('')}</div>`)}
+    ${BT_EMBED?'':dayField(m)}`)}`)}
+  ${BT_EMBED?'':card('menu','palette',t('secMenu'),`${sub(t('color'),`<div class="sw">${Object.entries(PICK).map(([k,c])=>`<button style="background:${c}" data-a="color" data-v="${k}" aria-label="${k}" aria-pressed="${m.color===k}" ${off()}></button>`).join('')}</div>`)}
     <div class="card" style="margin-top:10px">${toggle('streak','1',t('streakT'),m.streaks!==false)}${toggle('notime','1','Zobrazovať čas',!m.noTime)}</div>
     ${sub('Štýl',lookPicker(m))}
      <div class="chips" style="margin-top:10px">${[['dark','Tmavý'],['light','Svetlý']].map(([v,l])=>`<button class="${(m.mode||(LIGHTLOOKS.includes(m.look)?'light':'dark'))===v?'on':''}" data-a="mode" data-v="${v}" aria-pressed="${(m.mode||(LIGHTLOOKS.includes(m.look)?'light':'dark'))===v}" ${off()}>${l}</button>`).join('')}</div>
@@ -1799,7 +1806,7 @@ function setView(){
       </div>
     </div>`
   ][li()])}
-  ${card('backup','backup',t('backup'),`${aiStatBlock()}<div style="display:grid;gap:10px"><button class="bkrow" data-a="copybackup" ${off()}>${t('bkCopy')}</button><button class="bkrow" data-a="dlbackup" ${off()}>${t('bkExport')}</button></div><p class="mut small" style="margin:16px 4px 8px">${t('bkRestoreLbl')}</p><div class="bkfile"><input type="file" id="bfile" accept=".json,application/json" aria-label="${t('bkRestoreLbl')}"></div><p class="mut small" style="margin:16px 4px 8px">${t('bkPaste')}</p><textarea id="bin" rows="4" placeholder="${t('pasteHere')}" style="width:100%;box-sizing:border-box;border-radius:14px;border:0;background:var(--card2);color:var(--fg);padding:12px;font:13px ui-monospace,monospace;resize:vertical"></textarea><button class="bkrow" id="brestore" data-a="restore" disabled style="margin-top:10px">${t('restore')}</button>`)}
+  ${BT_EMBED?'':card('backup','backup',t('backup'),backupHTML())}
   <div class="card" style="margin-top:14px">
     <b>Účet a synchronizácia</b>
     <p class="mut small" style="margin:8px 0">${DB?'Si prihlásený. Údaje sa synchronizujú so Supabase.':'Nie si prihlásený. Údaje sa ukladajú iba v tomto zariadení.'}</p>
@@ -1819,10 +1826,11 @@ function render(){
   root.classList.toggle('notime',!!m.noTime);
   try{if(docs.meta){localStorage.setItem('bt-lang',m.lang);localStorage.setItem('bt-color',m.color)}}catch(e){}
   if(statusKey&&!$('#status').hidden)$('#status').textContent=t(statusKey);
+  if(BT_EMBED==='settings')ui.view='set';
   if(ui.view!=='set'&&ui.view!=='home'&&!tabOn(ui.view,m))ui.view='home';
   document.body.classList.toggle('mini',mini());document.body.classList.toggle('nolabels',!labels());
   setHtml('#tabs',['home',...tabList()].filter(k=>tabOn(k,m)).map(k=>`<button data-a="view" data-v="${k}" aria-label="${t(k)}" ${k===ui.view?'aria-current="page"':''}>${ic(k)}${labels()?`<span>${t(k)}</span>`:''}</button>`).join(''));
-  document.body.dataset.view=ui.view;document.body.classList.toggle('onhome',ui.view==='home');document.body.classList.toggle('notready',!ready);
+  document.body.dataset.view=ui.view;document.body.classList.toggle('embedset',BT_EMBED==='settings');document.body.classList.toggle('onhome',ui.view==='home');document.body.classList.toggle('notready',!ready);
   const fab=$('#fab');if(fab){const show=false&&ui.view==='home'&&!meta().timer;fab.hidden=!show;if(show){fab.innerHTML=ic('play');fab.setAttribute('aria-label',t('timerStart'));fab.disabled=!ready}}
   tick();
   const f=document.activeElement;
@@ -3072,7 +3080,7 @@ document.addEventListener('click',async e=>{
   else if(a==='showbackup'){ui.backup=true;render()}
   else if(a==='scat'){ui.sCat=v;render()}
   else if(a==='sbout'){window.sbSignOut()}else if(a==='sbin'){window.sbSignIn()}
-  else if(a==='gemkey'){const v=window.prompt('Vlož Gemini API kľúč z Google AI Studio. Kľúč zostane iba v tomto prehliadači.',btGeminiKey());if(v!==null){const k=v.trim();try{if(k)localStorage.setItem('bt-gemini-key',k);else localStorage.removeItem('bt-gemini-key')}catch(e){}toast(k?'Gemini API kľúč uložený.':'Gemini API kľúč odstránený.');render()}}
+  else if(a==='gemkey'){btAsk('Vlož Gemini API kľúč z Google AI Studio. Kľúč zostane iba v tomto prehliadači.',btGeminiKey()).then(v=>{if(v!==null){const k=v.trim();try{if(k)localStorage.setItem('bt-gemini-key',k);else localStorage.removeItem('bt-gemini-key')}catch(e){}toast(k?'Gemini API kľúč uložený.':'Gemini API kľúč odstránený.');render()}})}
   else if(a==='gemkeyclear'){lsDel('bt-gemini-key');toast('Gemini API kľúč odstránený.');render()}
   else if(a==='copybackup'){navigator.clipboard.writeText(JSON.stringify(bkData())).then(()=>toast(done('copied'))).catch(()=>toast(t('saveFail')))}
   else if(a==='gadd'){if(groupIds().length>=GROUP_MAX)return toast(t('grpMax'));show(top_(t('grpAdd'),'books')+`<div class="card grpbox"><div class="row"><input id="gname" maxlength="40" value="${esc(ui.gName||'')}" aria-label="${t('grpName')}" placeholder="${t('grpName')}" class="grpin"><button class="pri grpbtn" data-a="gcreate">${t('grpCreate')}</button></div><div class="row" style="margin-top:8px"><input id="gcode" maxlength="6" value="${esc(ui.gCode||'')}" aria-label="${t('grpCode')}" placeholder="${t('grpCode')}" class="grpin"><button class="grpbtn" data-a="gjoin">${t('grpJoin')}</button></div></div>`)}
