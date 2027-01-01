@@ -237,6 +237,19 @@ function sbAuthScreen(sb){
       q('#sba-go').onclick=go;
       const googleButton=q('#sba-google');
       if(googleButton)googleButton.onclick=async function(){
+        if(BT_FRAMED){
+          const m=q('#sba-m');m.style.color='inherit';m.textContent='Dokonči prihlásenie v malom okne.';
+          const pop=window.open(location.origin+location.pathname+'?embed=auth','bt-embed-auth','width=480,height=640');
+          if(!pop){m.style.color='#ff453a';m.textContent='Prehliadač zablokoval okno. Povoľ vyskakovacie okná.';return}
+          const got=async e=>{
+            if(e.origin!==location.origin||e.source!==pop||!e.data||e.data.type!=='bt-embed-session')return;
+            window.removeEventListener('message',got);
+            const r=await sb.auth.setSession({access_token:e.data.access_token,refresh_token:e.data.refresh_token});
+            if(r.error){m.style.color='#ff453a';m.textContent=sbErr(r.error);return}
+            o.remove();resolve(r.data.session);
+          };
+          window.addEventListener('message',got);return;
+        }
         googleButton.disabled=true;const m=q('#sba-m');m.style.color='inherit';m.textContent='Presmerovanie na Google…';
         try{const result=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(result.error)throw result.error;}
         catch(error){m.style.color='#ff453a';m.textContent=sbErr(error);googleButton.disabled=false;}
@@ -278,9 +291,53 @@ function btMove(){
   return new Promise(()=>{});
 }
 
+/* ---------- vloženie do LifeOSu ----------
+   ?embed=app: celá appka v rámci (bez jazyka, vzhľadu a zálohy), ?embed=settings: iba začiatok dňa a záloha,
+   ?embed=auth: malé okno s Google prihlásením, lebo Google sa v rámci nedá zobraziť. */
+const BT_FRAMED=window.parent!==window;
+const BT_EMBED=BT_FRAMED?new URLSearchParams(location.search).get('embed'):null;
+const BT_POPUP=!BT_FRAMED&&(()=>{try{
+  if(window.opener&&new URLSearchParams(location.search).get('embed')==='auth')sessionStorage.setItem('bt-embed-auth','1');
+  return sessionStorage.getItem('bt-embed-auth')==='1';
+}catch(e){return false}})();
+/* okno má vlastné krátkodobé prihlásenie, takže prihlásenie samostatnej appky ostane, ako je;
+   výsledok dostane iba rámec z tej istej adresy */
+async function btPopupAuth(){
+  try{splashHide()}catch(e){}
+  try{bootDone()}catch(e){}
+  const o=document.createElement('div');
+  o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#0b0d12;color:#f2f2f7;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center';
+  o.textContent='Prihlasujem cez Google…';document.body.appendChild(o);
+  const sb=window.supabase.createClient(SB_CFG.url,SB_CFG.key,{auth:{storage:sessionStorage,storageKey:'bt-embed',persistSession:true,detectSessionInUrl:true}});
+  const {data}=await sb.auth.getSession(),s=data&&data.session;
+  if(s&&window.opener){
+    window.opener.postMessage({type:'bt-embed-session',access_token:s.access_token,refresh_token:s.refresh_token},location.origin);
+    sessionStorage.removeItem('bt-embed');sessionStorage.removeItem('bt-embed-auth');window.close();
+  }else if(!s&&!/[#?&](error|code|access_token)=/.test(location.hash+location.search)){
+    await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});
+  }else o.textContent='Prihlásenie sa nepodarilo. Zavri toto okno a skús to znova.';
+  return new Promise(()=>{});
+}
+/* prehliadač v rámci z inej adresy potláča confirm() a prompt(), preto vlastné okienko */
+function btAsk(text,value){
+  const input=value!==undefined;
+  if(!BT_FRAMED)return Promise.resolve(input?window.prompt(text,value):window.confirm(text));
+  return new Promise(done=>{
+    const d=document.createElement('dialog');
+    d.style.cssText='max-width:360px;width:calc(100% - 40px);border:0;border-radius:18px;padding:18px;background:var(--card,#161922);color:var(--fg,#f2f2f7)';
+    d.innerHTML='<form method="dialog"><p style="margin:0 0 12px"></p>'+(input?'<input style="width:100%;box-sizing:border-box">':'')
+      +'<div style="display:flex;gap:8px;margin-top:12px"><button value="no" style="flex:1">Zrušiť</button><button value="ok" class="pri" style="flex:1">OK</button></div></form>';
+    d.querySelector('p').textContent=text;
+    const i=d.querySelector('input');if(i)i.value=value;
+    d.addEventListener('close',()=>{const ok=d.returnValue==='ok';d.remove();done(input?(ok?i.value:null):ok)});
+    document.body.appendChild(d);d.showModal();
+  });
+}
+
 /* vráti {db,id}; null = používateľ chce pokračovať bez účtu.
    Bez internetu sa použije naposledy prihlásený používateľ, aby aplikácia fungovala z údajov v zariadení */
 async function sbConnect(){
+  if(BT_POPUP)return btPopupAuth();
   const sb=window.supabase.createClient(SB_CFG.url,SB_CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SB=sb;
   sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&!window.__sbOut)location.reload()});
@@ -298,7 +355,7 @@ async function sbConnect(){
   return{db:sbMakeDB(sb,session.user.id,name),id:session.user.id};
 }
 window.sbSignOut=async function(){
-  if(lsGet('bt-pending',[]).length&&!window.confirm('Niektoré zmeny ešte nie sú odoslané a odhlásením sa stratia. Odhlásiť sa?'))return;
+  if(lsGet('bt-pending',[]).length&&!await btAsk('Niektoré zmeny ešte nie sú odoslané a odhlásením sa stratia. Odhlásiť sa?'))return;
   window.__sbOut=true;
   try{await remForget()}catch(e){}
   try{await window.SB.auth.signOut({scope:'local'})}catch(e){}
