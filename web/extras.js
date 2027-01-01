@@ -401,6 +401,7 @@ function gCompare(gid,gv,P){
 function groupBody(gid,ids){
   const gv=ui.gvs?.[gid];
   if(!gv)return `<div class="card mut">${t('grpLoading')}</div>`;
+  if(gv.failed)return `<div class="card mut">${L3('Skupinu sa nepodarilo načítať. Skontroluj internet.','Skupinu se nepodařilo načíst. Zkontroluj internet.','The group could not be loaded. Check your connection.')}</div><button class="pri" data-a="gref" style="width:100%;margin-top:10px">${L3('Skúsiť znova','Zkusit znovu','Try again')}</button>`;
   if(gv.missing)return `<div class="card mut">${t('grpGone')}</div><button class="del" data-a="gleave" data-gid="${gid}" style="width:100%">${t('grpLeave')}</button>`;
   const P=gMembers(gv).sort((a,b)=>b.me-a.me||b.min/b.goal-a.min/a.goal||a.name.localeCompare(b.name)),pr=ui.gplans?.[gid]?.prayers||[],da=ui.gplans?.[gid]?.dash||[],tab=ui.gtab||'over';
   const tabs=[['over','groups',L3('Členovia','Členové','Members'),0],['pray','p',L3('Modlitby','Modlitby','Prayers'),pr.length],['dash','lines',L3('Nástenka','Nástěnka','Board'),da.length],['cmp','stats',L3('Porovnanie','Porovnání','Compare'),0]];

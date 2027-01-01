@@ -2141,7 +2141,9 @@ function sinceCover(since){
 }
 function schedPush(){if(!DB||!groupIds().length)return;clearTimeout(pushT);pushT=setTimeout(pushSummary,1500)}
 const GROUP_MAX=10;
-const groupIds=()=>{const m=meta();return m.groupIds?m.groupIds:(m.groupId?[m.groupId]:[])};
+/* skupiny zo starej verzie (aj z obnovenej zálohy) majú iný tvar ID a v databáze neexistujú, preto sa preskočia */
+const GID_OK=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const groupIds=()=>{const m=meta();return (m.groupIds||(m.groupId?[m.groupId]:[])).filter(g=>GID_OK.test(g))};
 const setGroupIds=ids=>setMeta({groupIds:ids,groupId:null});
 async function createGroup(){
   const name=(ui.gName||'').trim();if(!name)return toast(t('grpNameNeed'));
@@ -2184,12 +2186,12 @@ async function loadGroups(){
       const gd=g.data(),mem=gd.members||{},mids=Object.keys(mem);
       const sums=await DB.summaries(mids),rows=mids.map(id=>({id,name:mem[id]||'—',sum:sums[id]||null}));
       out[gid]={...gd,id:gid,rows};
-    }catch(e){console.error(e);if(ui.gvs?.[gid])out[gid]=ui.gvs[gid]}
+    }catch(e){console.error(e);out[gid]=ui.gvs?.[gid]||{failed:true}}
   }));
   /* keep the spinner visible long enough to notice */
   const wait=Math.max(0,700-(Date.now()-started));
   if(wait)await new Promise(r=>setTimeout(r,wait));
-  ui.gBusy=false;ui.gvs=out;ui.gplans=ui.gplans||{};for(const g in out){if(out[g].missing)delete ui.gplans[g];else ui.gplans[g]={name:out[g].name,plan:out[g].plan||null,owner:out[g].owner,prayers:out[g].prayers||[],dash:out[g].dash||[]}}
+  ui.gBusy=false;ui.gvs=out;ui.gplans=ui.gplans||{};for(const g in out){if(out[g].missing)delete ui.gplans[g];else if(!out[g].failed)ui.gplans[g]={name:out[g].name,plan:out[g].plan||null,owner:out[g].owner,prayers:out[g].prayers||[],dash:out[g].dash||[]}}
   /* zakladateľ odškrtol všetky dni: spoločný plán je pre skupinu hotový */
   for(const g in out){const P=ui.gplans[g]?.plan,mine=docs[gpKey(g)];
     if(P?.items?.length&&out[g].owner===UID&&mine?.pid===P.id&&P.items.every((x,i)=>mine.done?.[i])){notePlans();try{await DB.doc('groups/'+g).update({plan:null});ui.gplans[g].plan=null}catch(e){console.error(e)}}}

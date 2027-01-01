@@ -262,6 +262,22 @@ function sbAuthScreen(sb){
   });
 }
 
+/* Prihlásenie cez Google sa vždy vracia na hlavnú adresu, takže na starej adrese by sa nikdy neuložilo.
+   Neprihlásený používateľ sa preto zo starej adresy presunie na hlavnú, kde prihlásenie zostáva. */
+const BT_HOME='https://bible-tracker-bible-tracker.vercel.app/',BT_OLD_HOST='bible-tracker-tau-two.vercel.app';
+const btMustMove=()=>location.hostname===BT_OLD_HOST&&navigator.onLine&&!lsGet('bt-pending',[]).length;
+function btMove(){
+  try{splashHide()}catch(e){}
+  try{bootDone()}catch(e){}
+  const o=document.createElement('div');o.id='btmove';
+  o.style.cssText='position:fixed;inset:0;z-index:2147483000;background:var(--bg,#0b0d12);color:var(--fg,#f2f2f7);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center';
+  o.innerHTML='<div style="max-width:380px"><h1 style="font-size:26px;margin:0 0 10px">Bible Tracker</h1><p style="margin:0 0 18px;opacity:.75">Aplikácia má novú adresu. Otvor ju a pridaj si ju na plochu odtiaľ, prihlásenie ti potom zostane. Túto starú ikonu môžeš odstrániť.</p>'
+    +'<a href="'+BT_HOME+'" style="display:block;padding:14px;border-radius:12px;font-weight:700;background:var(--acc,#ff9f0a);color:#000;text-decoration:none">Otvoriť Bible Tracker</a></div>';
+  document.body.appendChild(o);
+  location.replace(BT_HOME);
+  return new Promise(()=>{});
+}
+
 /* vráti {db,id}; null = používateľ chce pokračovať bez účtu.
    Bez internetu sa použije naposledy prihlásený používateľ, aby aplikácia fungovala z údajov v zariadení */
 async function sbConnect(){
@@ -274,6 +290,7 @@ async function sbConnect(){
   if(!session&&last&&(!navigator.onLine||(g.error&&(g.error.name==='AuthRetryableFetchError'||!g.error.status))))
     return{db:sbMakeDB(sb,last.id,last.name),id:last.id};
   if(!session&&localStorage.getItem('bt-local')==='1')return null;
+  if(!session&&btMustMove())return btMove();
   if(!session)session=await sbAuthScreen(sb);
   if(!session)return null;
   const name=(session.user.user_metadata&&session.user.user_metadata.name)||'';
