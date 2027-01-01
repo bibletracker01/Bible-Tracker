@@ -334,45 +334,11 @@ function btAsk(text,value){
   });
 }
 
-/* V rámci LifeOSu je úložisko appky na iPade a v Safari len dočasné (cudzia adresa v rámci) a prihlásenie by sa
-   po zatvorení stratilo. Preto ho rámec odkladá do LifeOSu. Najprv sa rámcu pošle iba pozdrav bez údajov; ďalej sa
-   posiela len tomu, koho adresa sedí s odtlačkom (adresa LifeOSu v tomto verejnom kóde nie je). Inak ostáva
-   úložisko appky ako doteraz. */
-const BT_HOST_HASH='b54013d5a5ee350a3b17511d5106642c128d3686fa23488f89ea1e8c8a74a3d9';
-const btHash=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-function btHostStorage(){
-  const wait=new Map();let n=0,host=null,found;
-  const hello=new Promise(done=>{found=done;setTimeout(()=>done(null),2000)});
-  window.addEventListener('message',async e=>{
-    const d=e.data;if(e.source!==window.parent||!d||d.type!=='bt-store-result')return;
-    if(!host){if(await btHash(e.origin)!==BT_HOST_HASH)return;host=e.origin;found(host)}
-    if(e.origin!==host)return;
-    const done=wait.get(d.n);if(done){wait.delete(d.n);done(d)}
-  });
-  window.parent.postMessage({type:'bt-store',n:0,op:'hello'},'*');
-  const ask=async(op,key,value)=>{
-    if(!await hello)return null;
-    return new Promise(done=>{
-      const id=++n,timer=setTimeout(()=>{wait.delete(id);done(null)},2000);
-      wait.set(id,d=>{clearTimeout(timer);done(d)});
-      window.parent.postMessage({type:'bt-store',n:id,op,key,value},host);
-    });
-  };
-  const own={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
-    set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-  return{
-    getItem:async k=>{const r=await ask('get',k);if(r&&r.value!=null)return r.value;const v=own.get(k);if(r&&v!=null)await ask('set',k,v);return v},
-    setItem:async(k,v)=>{own.set(k,v);await ask('set',k,v)},
-    removeItem:async k=>{own.del(k);await ask('remove',k)}
-  };
-}
-
 /* vráti {db,id}; null = používateľ chce pokračovať bez účtu.
    Bez internetu sa použije naposledy prihlásený používateľ, aby aplikácia fungovala z údajov v zariadení */
 async function sbConnect(){
   if(BT_POPUP)return btPopupAuth();
-  const sb=window.supabase.createClient(SB_CFG.url,SB_CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,
-    ...(BT_FRAMED?{storage:btHostStorage()}:{})}});
+  const sb=window.supabase.createClient(SB_CFG.url,SB_CFG.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
   window.SB=sb;
   sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'&&!window.__sbOut)location.reload()});
   const last=lsGet('bt-user');
