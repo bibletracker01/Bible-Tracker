@@ -1731,7 +1731,7 @@ function setView(){
   ${BT_EMBED?'':card('lang','globe',t('language'),`<div class="chips">${[['sk','Slovenčina'],['cs','Čeština'],['en','English']].map(([v,l])=>`<button class="${m.lang===v?'on':''}" data-a="lang" data-v="${v}" ${off()}>${l}</button>`).join('')}</div>`)}
   ${card('about','pencil',t('aboutMe'),`${sub(t('userName'),`<input id="uname" maxlength="30" value="${esc(m.userName||'')}" aria-label="${t('userName')}" ${off()}><p class="mut small" style="margin-top:6px">${t('userNameNote')}</p>`)}${sub(t('dailyGoal'),`<div class="chips">${[10,15,20,30,45,60].map(v=>`<button class="${m.goal===v?'on':''}" data-a="goal" data-v="${v}" ${off()}>${v} min</button>`).join('')}</div>
     <label for="goalin">${t('custom')}</label><input id="goalin" type="number" inputmode="numeric" min="1" max="600" value="${m.goal}" ${off()}>
-    ${BT_EMBED?'':dayField(m)}`)}`)}
+    ${dayField(m)}`)}`)}
   ${BT_EMBED?'':card('menu','palette',t('secMenu'),`${sub(t('color'),`<div class="sw">${Object.entries(PICK).map(([k,c])=>`<button style="background:${c}" data-a="color" data-v="${k}" aria-label="${k}" aria-pressed="${m.color===k}" ${off()}></button>`).join('')}</div>`)}
     <div class="card" style="margin-top:10px">${toggle('streak','1',t('streakT'),m.streaks!==false)}${toggle('notime','1','Zobrazovať čas',!m.noTime)}</div>
     ${sub('Štýl',lookPicker(m))}
@@ -1806,7 +1806,7 @@ function setView(){
       </div>
     </div>`
   ][li()])}
-  ${BT_EMBED?'':card('backup','backup',t('backup'),backupHTML())}
+  ${card('backup','backup',t('backup'),backupHTML())}
   <div class="card" style="margin-top:14px">
     <b>Účet a synchronizácia</b>
     <p class="mut small" style="margin:8px 0">${DB?'Si prihlásený. Údaje sa synchronizujú so Supabase.':'Nie si prihlásený. Údaje sa ukladajú iba v tomto zariadení.'}</p>

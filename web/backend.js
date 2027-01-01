@@ -292,7 +292,7 @@ function btMove(){
 }
 
 /* ---------- vloženie do LifeOSu ----------
-   ?embed=app: celá appka v rámci (bez jazyka, vzhľadu a zálohy), ?embed=settings: iba začiatok dňa a záloha,
+   ?embed=app: celá appka v rámci (bez jazyka a vzhľadu), ?embed=settings: iba začiatok dňa a záloha,
    ?embed=auth: malé okno s Google prihlásením, lebo Google sa v rámci nedá zobraziť. */
 const BT_FRAMED=window.parent!==window;
 const BT_EMBED=BT_FRAMED?new URLSearchParams(location.search).get('embed'):null;
