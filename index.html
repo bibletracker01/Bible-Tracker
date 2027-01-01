@@ -1719,6 +1719,12 @@ function tabPicker(m){const L=tabList();return `<div class="tlist">${L.map(k=>`<
 const dayOpts=m=>`${[...Array(12)].map((_,h)=>`<option value="${h}" ${(Number(m.dayStart)||0)===h?'selected':''}>${pad(h)}:00</option>`).join('')}`;
 const dayField=m=>`<label for="dayst">${t('dayStartT')}</label><select id="dayst" aria-label="${t('dayStartT')}" ${off()}>${dayOpts(m)}</select>`;
 const backupHTML=()=>`${aiStatBlock()}<div style="display:grid;gap:10px"><button class="bkrow" data-a="copybackup" ${off()}>${t('bkCopy')}</button><button class="bkrow" data-a="dlbackup" ${off()}>${t('bkExport')}</button></div><p class="mut small" style="margin:16px 4px 8px">${t('bkRestoreLbl')}</p><div class="bkfile"><input type="file" id="bfile" accept=".json,application/json" aria-label="${t('bkRestoreLbl')}"></div><p class="mut small" style="margin:16px 4px 8px">${t('bkPaste')}</p><textarea id="bin" rows="4" placeholder="${t('pasteHere')}" style="width:100%;box-sizing:border-box;border-radius:14px;border:0;background:var(--card2);color:var(--fg);padding:12px;font:13px ui-monospace,monospace;resize:vertical"></textarea><button class="bkrow" id="brestore" data-a="restore" disabled style="margin-top:10px">${t('restore')}</button>`;
+const accountCard=()=>`<div class="card" style="margin-top:14px">
+    <b>Účet a synchronizácia</b>
+    <p class="mut small" style="margin:8px 0">${DB?'Si prihlásený. Údaje sa synchronizujú so Supabase.':'Nie si prihlásený. Údaje sa ukladajú iba v tomto zariadení.'}</p>
+    ${local?'<p class="mut small" style="margin:0 0 8px">Záznamy bez účtu sa do účtu neprenesú samy. Ak nejaké máš, najprv si stiahni zálohu a po prihlásení ju obnov.</p>':''}
+    <button class="bkrow" data-a="${DB?'sbout':'sbin'}" style="width:100%">${DB?'Odhlásiť sa':'Prihlásiť sa / zapnúť synchronizáciu'}</button>
+  </div>`;
 function setView(){
   const m=meta(),open=ui.sec;
   const trGrp=(title,keys)=>`<div class="card" style="margin-top:10px"><div class="mut small" style="margin-bottom:2px">${title}</div>${keys.map(k=>toggle('trshow',k,TR_FULL[k],trShowList().includes(k))).join('')}</div>`;
@@ -1728,6 +1734,7 @@ function setView(){
     <label for="dayst">${t('dayStartT')}</label><select id="dayst" aria-label="${t('dayStartT')}" ${off()}>${dayOpts(m)}</select>
     ${backupHTML()}</div></div>`;
   return head('set')+`<div class="stackv setlist">
+  ${local?accountCard():''}
   ${BT_EMBED?'':card('lang','globe',t('language'),`<div class="chips">${[['sk','Slovenčina'],['cs','Čeština'],['en','English']].map(([v,l])=>`<button class="${m.lang===v?'on':''}" data-a="lang" data-v="${v}" ${off()}>${l}</button>`).join('')}</div>`)}
   ${card('about','pencil',t('aboutMe'),`${sub(t('userName'),`<input id="uname" maxlength="30" value="${esc(m.userName||'')}" aria-label="${t('userName')}" ${off()}><p class="mut small" style="margin-top:6px">${t('userNameNote')}</p>`)}${sub(t('dailyGoal'),`<div class="chips">${[10,15,20,30,45,60].map(v=>`<button class="${m.goal===v?'on':''}" data-a="goal" data-v="${v}" ${off()}>${v} min</button>`).join('')}</div>
     <label for="goalin">${t('custom')}</label><input id="goalin" type="number" inputmode="numeric" min="1" max="600" value="${m.goal}" ${off()}>
@@ -1807,11 +1814,7 @@ function setView(){
     </div>`
   ][li()])}
   ${BT_EMBED?'':card('backup','backup',t('backup'),backupHTML())}
-  <div class="card" style="margin-top:14px">
-    <b>Účet a synchronizácia</b>
-    <p class="mut small" style="margin:8px 0">${DB?'Si prihlásený. Údaje sa synchronizujú so Supabase.':'Nie si prihlásený. Údaje sa ukladajú iba v tomto zariadení.'}</p>
-    <button class="bkrow" data-a="${DB?'sbout':'sbin'}" style="width:100%">${DB?'Odhlásiť sa':'Prihlásiť sa / zapnúť synchronizáciu'}</button>
-  </div>
+    ${local?'':accountCard()}
   </div>`;
 }
 
@@ -1835,7 +1838,7 @@ function render(){
   tick();
   const f=document.activeElement;
   if($('#view').contains(f)&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;
-  setHtml('#view',xl({home:homeView,stats:statsView,pray:prayView,books:booksView,groups:groupsView,games:gamesView,notes:notesTabView,rohacek:rohacekView,bible:bibleView,set:setView,
+  setHtml('#view',(local&&ui.view==='home'?'<button class="bkrow" data-a="sbin" style="width:100%;margin-bottom:10px">Prihlásiť sa a synchronizovať</button>':'')+xl({home:homeView,stats:statsView,pray:prayView,books:booksView,groups:groupsView,games:gamesView,notes:notesTabView,rohacek:rohacekView,bible:bibleView,set:setView,
     dev:devView,sermons:sermonsView,mis:misView,memo:memView}[ui.view]()));
   if(ready&&(ui.view==='home'||ui.view==='stats')){if(ui.anim!==ui.view){ui.anim=ui.view;ovStart()}else if(OV)ovApply(performance.now())}else{ui.anim=null;OV=null}
 }
